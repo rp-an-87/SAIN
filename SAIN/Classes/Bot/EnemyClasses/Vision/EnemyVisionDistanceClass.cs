@@ -30,6 +30,18 @@ public class EnemyVisionDistanceClass : EnemyBase
             && BotManagerComponent.Instance.TimeVision.VisibilityRatio > 0.5f
         )
         {
+            // Fork: dense fog (Season Rotator compat) cancels this rule, otherwise a bot that already knows roughly where the player is sees through any fog.
+            if (BotManagerComponent.Instance.WeatherVision.DenseFogFactor < 1f)
+            {
+                if (_nextFogLogTime < Time.time)
+                {
+                    _nextFogLogTime = Time.time + 10f;
+                    Logger.LogInfoAlways(
+                        $"[DenseFog] t={Time.time:0.0} {Bot.name}: always-visible rule skipped, fog factor {BotManagerComponent.Instance.WeatherVision.DenseFogFactor:0.00}"
+                    );
+                }
+                return false;
+            }
             return true;
         }
         return false;
@@ -151,6 +163,7 @@ public class EnemyVisionDistanceClass : EnemyBase
         return flareMod;
     }
 
+    private static float _nextFogLogTime;
     private float _nextCalcTime;
     private float _calcFreq = 0.05f;
     private float _visionDist;
