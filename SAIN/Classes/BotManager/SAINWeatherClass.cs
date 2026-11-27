@@ -17,6 +17,9 @@ public class SAINWeatherClass : BotManagerBase
     // 1 = no dense fog effect. Applied after the weather minimums (see SAINVisionClass), so the minimums cannot cancel it.
     public float DenseFogFactor { get; private set; } = 1f;
 
+    // 0 = no dense fog, 1 = full dense fog (how far the fog value is between DenseFogStart and DenseFogFull).
+    public float DenseFogStrength { get; private set; }
+
     public float RainSoundModifierOutdoor { get; private set; } = 1f;
     public float RainSoundModifierIndoor { get; private set; } = 1f;
 
@@ -76,6 +79,7 @@ public class SAINWeatherClass : BotManagerBase
     private float CalcDenseFogFactor()
     {
         var settings = _timeSettings;
+        DenseFogStrength = 0f;
         if (!settings.DenseFogEnabled)
         {
             return 1f;
@@ -88,9 +92,11 @@ public class SAINWeatherClass : BotManagerBase
         float span = settings.DenseFogFull - settings.DenseFogStart;
         if (span <= 0.0001f)
         {
+            DenseFogStrength = weatherCurve.Fog >= settings.DenseFogFull ? 1f : 0f;
             return weatherCurve.Fog >= settings.DenseFogFull ? Mathf.Clamp(settings.DenseFogCoef, 0.01f, 1f) : 1f;
         }
         float t = Mathf.Clamp01((weatherCurve.Fog - settings.DenseFogStart) / span);
+        DenseFogStrength = t;
         return Mathf.Lerp(1f, Mathf.Clamp(settings.DenseFogCoef, 0.01f, 1f), t);
     }
 

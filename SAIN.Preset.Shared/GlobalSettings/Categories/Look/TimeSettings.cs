@@ -110,6 +110,17 @@ public class TimeSettings : SAINSettingsBase<TimeSettings>, ISAINSettings
     public float DenseFogMinDistance = 12f;
 
     [DataMember]
+    [Name("Dense Fog Maximum Sight")]
+    [Category("Weather Vision Effects - Dense Fog")]
+    [Description(
+        "At full dense fog, no bot sees an enemy farther than this many meters, whatever its bonuses (looking straight at you, optic, your shots, being under fire). "
+            + "The cap fades in with the dense fog strength, so light fog is untouched. Bots with a thermal sight are exempt."
+    )]
+    [MinMax(5f, 300f, 1000f)]
+    [Advanced]
+    public float DenseFogMaxSight = 40f;
+
+    [DataMember]
     [Name("Very Light Rain Threshold")]
     [Category("Weather Vision Effects - Rain")]
     [Description("Rain scales between 0 and 1. If the value is equal to or less than this number. It will use the multiplier below.")]

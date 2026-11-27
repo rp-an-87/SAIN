@@ -47,6 +47,34 @@ public class WeaponInfo
     }
 
     public bool HasSuppressor { get; private set; }
+
+    /// <summary>Fork: a thermal scope is mounted (the item data has no thermal flag, so this is a fixed id list).</summary>
+    public bool HasThermalSight { get; private set; }
+
+    private static readonly HashSet<string> _thermalSights = new()
+    {
+        "5a1eaa87fcdbcb001865f75e", // Trijicon REAP-IR
+        "5d1b5e94d7ad1a2b865a96b0", // FLIR RS-32
+        "609bab8b455afd752b2e6138", // Torrey Pines Logic T12-W
+        "6478641c19d732620e045e17", // Sig Sauer Echo1 thermal reflex
+        "63fc44e2429a8a166c7f61e6", // Armasight Zeus Pro 640
+    };
+
+    private static bool FindThermal(IEnumerable<Mod> mods)
+    {
+        if (mods != null)
+        {
+            foreach (Mod mod in mods)
+            {
+                if (_thermalSights.Contains(mod.TemplateId._stringID))
+                {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
     public float BaseAudibleRange { get; private set; } = 150f;
     public float MuzzleLoudness { get; private set; } = 0f;
     public bool Subsonic
@@ -129,6 +157,7 @@ public class WeaponInfo
     private void UpdateWeaponData(Player Player, IEnumerable<Mod> mods)
     {
         FindModType(mods);
+        HasThermalSight = FindThermal(mods);
         OpticZoom = GetOpticZoom(Optic);
         MuzzleLoudness = 0f;
         MuzzleLoudness += Suppressor?.Loudness ?? 0f;
