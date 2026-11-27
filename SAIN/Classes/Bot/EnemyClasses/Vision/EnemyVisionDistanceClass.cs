@@ -73,22 +73,24 @@ public class EnemyVisionDistanceClass : EnemyBase
         float defaultVisDist = BotOwner.LookSensor.VisibleDist;
         float result = (defaultVisDist * finalModifier) - defaultVisDist;
 
-        // Fork: dense fog caps the total sight (base + bonuses) against this enemy, fading in with the fog strength. Thermal sights keep their range.
+        // Fork: fog caps the total sight (base + bonuses) against this enemy at K / fog meters, about what the player sees. Thermal sights keep their range.
         var weather = BotManagerComponent.Instance.WeatherVision;
         var timeSettings = SAINPlugin.LoadedPreset.GlobalSettings.Look.Time;
-        if (timeSettings.DenseFogEnabled && weather.DenseFogStrength > 0f && Bot.PlayerComponent.Equipment.CurrentWeaponInfo?.HasThermalSight != true)
+        if (timeSettings.DenseFogEnabled && weather.CurveFog > 0.0001f && Bot.PlayerComponent.Equipment.CurrentWeaponInfo?.HasThermalSight != true)
         {
             float total = defaultVisDist + result;
-            float capped = Mathf.Min(total, timeSettings.DenseFogMaxSight);
-            float blended = Mathf.Lerp(total, capped, weather.DenseFogStrength);
-            if (blended < total - 0.5f && _nextCapLogTime < Time.time)
+            float cap = Mathf.Max(timeSettings.DenseFogVisibilityK / weather.CurveFog, timeSettings.DenseFogMinDistance);
+            if (total > cap)
             {
-                _nextCapLogTime = Time.time + 10f;
-                Logger.LogInfoAlways(
-                    $"[DenseFog] t={Time.time:0.0} {Bot.name}: sight capped {total:0} -> {blended:0} m (base {defaultVisDist:0} m, bonus x{finalModifier:0.00}, strength {weather.DenseFogStrength:0.00}, enemy at {Enemy.RealDistance:0} m)"
-                );
+                if (_nextCapLogTime < Time.time)
+                {
+                    _nextCapLogTime = Time.time + 10f;
+                    Logger.LogInfoAlways(
+                        $"[DenseFog] t={Time.time:0.0} {Bot.name}: sight capped {total:0} -> {cap:0} m (base {defaultVisDist:0} m, bonus x{finalModifier:0.00}, fog {weather.CurveFog:0.0000}, enemy at {Enemy.RealDistance:0} m)"
+                    );
+                }
+                result = cap - defaultVisDist;
             }
-            result = blended - defaultVisDist;
         }
 
         // if (EnemyPlayer.IsYourPlayer &&
