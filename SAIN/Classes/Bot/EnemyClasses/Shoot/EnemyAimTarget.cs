@@ -130,6 +130,48 @@ public class EnemyAimTarget(EnemyData enemyData) : EnemyBase(enemyData, enemyDat
 
         if (total <= 0f)
         {
+            return PickNonHeadFallback(weights);
+        }
+
+        float roll = Random.Range(0f, total);
+        EAimTargetPart? last = null;
+        for (int i = 0; i < _parts.Length; i++)
+        {
+            if (_weights[i] <= 0f)
+            {
+                continue;
+            }
+            last = _parts[i];
+            roll -= _weights[i];
+            if (roll <= 0f)
+            {
+                return _parts[i];
+            }
+        }
+        return last;
+    }
+
+    /// <summary>
+    /// Fork: nothing was picked (typically the head has weight 0 and the arms and legs are beyond the distance falloff). The head is never taken while any other part can be shot:
+    /// pick among those parts by their raw weights (no falloff, at least a small weight each). Null when only the head, or nothing, can be shot.
+    /// </summary>
+    private EAimTargetPart? PickNonHeadFallback(AimTargetWeights weights)
+    {
+        float total = 0f;
+        for (int i = 0; i < _parts.Length; i++)
+        {
+            EAimTargetPart part = _parts[i];
+            float weight = 0f;
+            if (part != EAimTargetPart.Head && CanShoot(part))
+            {
+                weight = Mathf.Max(weights.For(part), 0.01f);
+            }
+            _weights[i] = weight;
+            total += weight;
+        }
+
+        if (total <= 0f)
+        {
             return null;
         }
 
