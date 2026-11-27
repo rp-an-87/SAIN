@@ -230,13 +230,14 @@ public class EnemyAimTarget(EnemyData enemyData) : EnemyBase(enemyData, enemyDat
     }
 
     /// <summary>
-    /// Extra aim error while only the head is shootable and the head rules declined it: a random offset in a disc (meters) perpendicular to the line of sight,
+    /// Extra aim error, always, while only the head is shootable: a random offset in a disc (meters) perpendicular to the line of sight,
     /// re-rolled every 0.3 s so each burst or tap is independent. Zero when the debuff does not apply. Mostly misses the head (it lands on the cover or past it).
     /// </summary>
     public Vector3 HeadScatter(Vector3 aimPoint, Vector3 origin)
     {
         float radius = Settings.HeadOnlyScatterRadius;
-        if (!_headDeclined || radius <= 0f || !OnlyHeadCanBeShot())
+        // Forced: no dependence on the head rules or the bot type (Goons and Santa roll AimForHead); only "head is the only shootable part" counts.
+        if (radius <= 0f || !OnlyHeadCanBeShot())
         {
             return Vector3.zero;
         }

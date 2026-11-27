@@ -206,6 +206,25 @@ internal class AimOffsetPatch : ModulePatch
 #endif
         return false;
     }
+
+    // Fork: bots whose SAIN layers are not active (the early return above runs the vanilla aim) get the head-only scatter too.
+    [PatchPostfix]
+    public static void PatchPostfix(BotAimingData __instance)
+    {
+        if (SAINEnableClass.IsBotInCombat(__instance._owner))
+        {
+            return;
+        }
+        if (SAINEnableClass.GetSAIN(__instance._owner.ProfileId, out BotComponent bot) && bot.GoalEnemy?.AimTarget != null)
+        {
+            Vector3 headScatter = bot.GoalEnemy.AimTarget.HeadScatter(__instance.EndTargetPoint, __instance._owner.WeaponRoot.position);
+            if (headScatter != Vector3.zero)
+            {
+                __instance.EndTargetPoint += headScatter;
+                bot.GoalEnemy.AimTarget.LogAim(bot, __instance.EndTargetPoint, __instance.RealTargetPoint, headScatter);
+            }
+        }
+    }
 }
 
 public class AimTimePatch : ModulePatch
