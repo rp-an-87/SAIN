@@ -81,12 +81,12 @@ public class SteeringSettings : SAINSettingsBase<SteeringSettings>, ISAINSetting
     [Hidden]
     public Dictionary<EBotLookMode, TurnSettings> SMOOTHING_BY_STATE = new()
     {
-        { EBotLookMode.RandomLook, new TurnSettings(0.040f, 120f) },
-        { EBotLookMode.Peace, new TurnSettings(0.050f, 240) },
-        { EBotLookMode.Combat, new TurnSettings(0.07f, 300f) },
-        { EBotLookMode.CombatSprint, new TurnSettings(0.075f, 300f) },
-        { EBotLookMode.CombatVisibleEnemy, new TurnSettings(0.090f, 360f) },
-        { EBotLookMode.Aiming, new TurnSettings(0.10f, 360f) },
+        { EBotLookMode.RandomLook, new TurnSettings(0.040f, 120f, 600f) },
+        { EBotLookMode.Peace, new TurnSettings(0.050f, 240f, 900f) },
+        { EBotLookMode.Combat, new TurnSettings(0.07f, 400f, 1500f) },
+        { EBotLookMode.CombatSprint, new TurnSettings(0.075f, 360f, 1400f) },
+        { EBotLookMode.CombatVisibleEnemy, new TurnSettings(0.090f, 480f, 1800f) },
+        { EBotLookMode.Aiming, new TurnSettings(0.10f, 480f, 2000f) },
     };
 
     [DataMember]

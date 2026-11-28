@@ -10,6 +10,9 @@ public struct BotTurnData(Vector3 lookDir)
     public Vector3 TargetVelocity = Vector3.zero;
     public float TargetVelocityMagnitude = 0f;
 
+    /// <summary>Current turn speed of the head, degrees per second (the inertia state).</summary>
+    public float AngularSpeed = 0f;
+
     public Vector3 RandomSwayOffset = Vector3.zero;
 
     public SmoothTurnConfig Config = new(
@@ -20,12 +23,13 @@ public struct BotTurnData(Vector3 lookDir)
     );
 }
 
-public struct SmoothTurnConfig(float smoothingFactor, float turnSpeedCap, float convergenceBoost, float minPitch)
+public struct SmoothTurnConfig(float smoothingFactor, float turnSpeedCap, float convergenceBoost, float minPitch, float turnAcceleration = 0f)
 {
     public float SmoothingFactor = smoothingFactor;
     public float MaxAngularVelocity = turnSpeedCap;
     public float ConvergenceBoost = convergenceBoost;
     public float MinPitch = minPitch;
+    public float TurnAcceleration = turnAcceleration;
 }
 
 public static class PredictiveLookSmoothing
@@ -42,20 +46,7 @@ public static class PredictiveLookSmoothing
 
         // Calculate target angular velocity
         turnData = UpdateTargetVelocity(turnData, deltaTime);
-        // Apply adaptive smoothing with convergence boost
-        float adaptiveSmoothingFactor = CalculateAdaptiveSmoothingFactor(
-            turnData.CurrentLookDirection,
-            turnData.LastTargetLookDirection,
-            deltaTime,
-            turnData.Config
-        );
-        // Perform the smoothed rotation
-        turnData.CurrentLookDirection = SmoothTowardsTarget(
-            turnData.CurrentLookDirection,
-            turnData.LastTargetLookDirection,
-            adaptiveSmoothingFactor,
-            turnData.Config
-        );
+        turnData = StepTurn(turnData, deltaTime);
 
         return turnData;
     }
@@ -92,62 +83,69 @@ public static class PredictiveLookSmoothing
         return turnData;
     }
 
-    private static float CalculateAdaptiveSmoothingFactor(
-        Vector3 currentDirection,
-        Vector3 targetDirection,
-        float deltaTime,
-        SmoothTurnConfig config
-    )
-    {
-        // Calculate angular difference
-        var angularDifference = Vector3.Angle(currentDirection, targetDirection);
+    private const float DEFAULT_TURN_ACCELERATION = 1500f;
+    private const float CONVERGENCE_THRESHOLD = 45f;
+    private const float MAX_STEP_TIME = 0.1f; // a frame hitch must not become a snap
 
-        // Apply convergence boost when far from target
-        var convergenceMultiplier = 1f;
-        const float CONVERGENCE_THRESHOLD = 45f; // Threshold for convergence boost
-        if (angularDifference > CONVERGENCE_THRESHOLD) // If more than 30 degrees off
+    /// <summary>
+    /// Turns the look direction towards the target with inertia: the head has a turn speed that is capped
+    /// (MaxAngularVelocity), changes only at a limited rate (TurnAcceleration), and brakes early enough to
+    /// stop on the target. The old per-frame Slerp factor is kept as a time constant: close to the target
+    /// the turn speed is at most angle / tau, so tracking feels like before, but the start and the end are no longer instant.
+    /// </summary>
+    private static BotTurnData StepTurn(BotTurnData turnData, float deltaTime)
+    {
+        SmoothTurnConfig config = turnData.Config;
+        float dt = Mathf.Min(deltaTime, MAX_STEP_TIME);
+        Vector3 current = turnData.CurrentLookDirection;
+        Vector3 target = turnData.LastTargetLookDirection;
+
+        float angle = Vector3.Angle(current, target);
+        float accel = config.TurnAcceleration > 0f ? config.TurnAcceleration : DEFAULT_TURN_ACCELERATION;
+
+        float maxSpeed = config.MaxAngularVelocity;
+        if (angle > CONVERGENCE_THRESHOLD)
         {
-            // The convergence boost is applied over a 180 degree range (inner rangnowe of 20 + 160)
-            convergenceMultiplier = Mathf.Lerp(
-                1f,
-                config.ConvergenceBoost,
-                (angularDifference - CONVERGENCE_THRESHOLD) / (180 - CONVERGENCE_THRESHOLD)
-            );
+            maxSpeed *= Mathf.Lerp(1f, config.ConvergenceBoost, (angle - CONVERGENCE_THRESHOLD) / (180f - CONVERGENCE_THRESHOLD));
         }
 
-        // Scale smoothing factor by delta time and convergence boost
-        var adaptiveFactor = config.SmoothingFactor * convergenceMultiplier;
+        float tau = SmoothingToTimeConstant(config.SmoothingFactor);
+        float desiredSpeed = Mathf.Min(maxSpeed, angle / tau);
+        desiredSpeed = Mathf.Min(desiredSpeed, Mathf.Sqrt(2f * accel * angle)); // brake in time, no overshoot
 
-        return adaptiveFactor;
-        // Ensure we don't overshoot with large delta times
-        //return Mathf.Clamp01(adaptiveFactor * (deltaTime * 60f)); // Normalize for 60 FPS baseline
+        float speed = Mathf.MoveTowards(turnData.AngularSpeed, desiredSpeed, accel * dt);
+        float step = Mathf.Min(speed * dt, angle);
+        turnData.AngularSpeed = speed;
+
+        Vector3 next = angle > 0.0001f ? Vector3.RotateTowards(current, target, step * Mathf.Deg2Rad, 0f) : target;
+        turnData.CurrentLookDirection = ClampPitch(next, config.MinPitch);
+        return turnData;
     }
 
-    private static Vector3 SmoothTowardsTarget(Vector3 current, Vector3 target, float smoothingFactor, SmoothTurnConfig config)
+    /// <summary>Converts the old per-frame (60 fps) Slerp factor into a time constant in seconds.</summary>
+    private static float SmoothingToTimeConstant(float smoothingFactor)
     {
-        // Use Quaternion.Slerp for smooth angular interpolation
-        var currentRotation = Quaternion.LookRotation(current, Vector3.up);
-        var targetRotation = Quaternion.LookRotation(target, Vector3.up);
+        float s = Mathf.Clamp(smoothingFactor, 0.001f, 0.999f);
+        return -(1f / 60f) / Mathf.Log(1f - s);
+    }
 
-        var smoothedRotation = Quaternion.Slerp(currentRotation, targetRotation, smoothingFactor);
-        //return smoothedRotation * Vector3.forward; // Already normalized due to quaternion math
-
-        // Limit pitch angle
-        var eulerAngles = smoothedRotation.eulerAngles;
-
-        // Convert to -180 to 180 range for easier clamping
-        var pitch = eulerAngles.x;
+    private static Vector3 ClampPitch(Vector3 direction, float minPitch)
+    {
+        if (direction.sqrMagnitude < 0.0001f)
+        {
+            return Vector3.forward;
+        }
+        Quaternion rotation = Quaternion.LookRotation(direction, Vector3.up);
+        Vector3 euler = rotation.eulerAngles;
+        float pitch = euler.x;
         if (pitch > 180f)
         {
             pitch -= 360f;
         }
-
-        // Clamp pitch within limits
-        pitch = Mathf.Max(pitch, config.MinPitch);
-
-        // Apply clamped rotation
-        smoothedRotation = Quaternion.Euler(pitch, eulerAngles.y, eulerAngles.z);
-
-        return smoothedRotation * Vector3.forward; // Already normalized due to quaternion math
+        if (pitch >= minPitch)
+        {
+            return direction.normalized;
+        }
+        return Quaternion.Euler(minPitch, euler.y, euler.z) * Vector3.forward;
     }
 }

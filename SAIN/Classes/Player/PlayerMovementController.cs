@@ -26,6 +26,7 @@ public class PlayerMovementController
         BotTurnData turnData = TurnData;
         turnData.Config.SmoothingFactor = settings.SmoothingValue;
         turnData.Config.MaxAngularVelocity = settings.MaxTurnSpeed;
+        turnData.Config.TurnAcceleration = settings.TurnAcceleration;
         TurnData = turnData;
         UpdateRandomSway(deltaTime, botOwner.GetPlayer, botOwner, botComponent, randomSwayEnabled);
     }
@@ -300,7 +301,7 @@ public class PlayerMovementController
         return new Vector2(vector.x, vector.y);
     }
 
-    private static TurnSettings AIM_COMPLETE_SETTINGS = new(1f, 360f);
+    private static TurnSettings AIM_COMPLETE_SETTINGS = new(0.2f, 480f, 3000f); // aim ready: still fast, but no instant snap
 
     private static TurnSettings GetTurnSettings(BotOwner botOwner, BotComponent botComponent)
     {
