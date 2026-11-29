@@ -2835,6 +2835,48 @@ public class ForkSettings : SAINSettingsBase<ForkSettings>, ISAINSettings
     [MinMax(0.5f, 20f, 10f)]
     public float ShotPursuitAwareTime = 3f;
 
+    [DataMember]
+    [Category("Grenade/Thrower position estimate")]
+    [Name("Engaged: Estimate Radius Min (m)")]
+    [Description("When your grenade explodes, a bot that is in combat with you (you are its goal enemy) gets a position estimate around where you really are. Its error radius is at least this many meters, however close it is. Related: Engaged Fraction, Engaged Max.")]
+    [MinMax(1f, 100f, 1f)]
+    public float ShotGrenadeEngagedMin = 10f;
+
+    [DataMember]
+    [Category("Grenade/Thrower position estimate")]
+    [Name("Engaged: Estimate Radius per Distance")]
+    [Description("Engaged bots: error radius = this fraction of the bot's distance to you (so the closer the bot, the better its estimate), clamped between Radius Min and Radius Max.")]
+    [MinMax(0f, 3f, 100f)]
+    public float ShotGrenadeEngagedFraction = 0.35f;
+
+    [DataMember]
+    [Category("Grenade/Thrower position estimate")]
+    [Name("Engaged: Estimate Radius Max (m)")]
+    [Description("Upper limit of the error radius for engaged bots.")]
+    [MinMax(1f, 300f, 1f)]
+    public float ShotGrenadeEngagedMax = 60f;
+
+    [DataMember]
+    [Category("Grenade/Thrower position estimate")]
+    [Name("Aware: Estimate Radius Min (m)")]
+    [Description("When your grenade explodes, a bot that knows about you but is not in combat with you gets a very big estimate around the last position it knew of you (not your real one). Error radius at least this many meters. Related: Aware Fraction, Aware Max.")]
+    [MinMax(1f, 300f, 1f)]
+    public float ShotGrenadeKnownMin = 40f;
+
+    [DataMember]
+    [Category("Grenade/Thrower position estimate")]
+    [Name("Aware: Estimate Radius per Distance")]
+    [Description("Aware (not engaged) bots: error radius = this fraction of the bot's distance to you, clamped between Radius Min and Radius Max.")]
+    [MinMax(0f, 5f, 100f)]
+    public float ShotGrenadeKnownFraction = 0.8f;
+
+    [DataMember]
+    [Category("Grenade/Thrower position estimate")]
+    [Name("Aware: Estimate Radius Max (m)")]
+    [Description("Upper limit of the error radius for aware bots.")]
+    [MinMax(1f, 500f, 1f)]
+    public float ShotGrenadeKnownMax = 150f;
+
     public override void Init(List<ISAINSettings> list)
     {
         list.Add(this);

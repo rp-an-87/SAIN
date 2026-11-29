@@ -9,6 +9,7 @@ using SAIN.Components.PlayerComponentSpace;
 using SAIN.Helpers;
 using SAIN.Models.Structs;
 using SAIN.Preset.Shared.Enums;
+using SAIN.Preset.Shared.GlobalSettings.Categories;
 using SAIN.SAINComponent.Classes.EnemyClasses;
 using UnityEngine;
 
@@ -99,19 +100,36 @@ public class GrenadeController(BotManagerComponent controller) : BotManagerBase(
                 float distance = (bot.Position - explosionPosition).magnitude;
                 if (distance < range)
                 {
-                    Enemy enemy = bot.EnemyController.GetEnemy(playerProfileID, true);
+                    Enemy known = bot.EnemyController.GetEnemy(playerProfileID, false);
+                    bool botKnowsThrower = known != null && known.EnemyKnown;
+                    Enemy enemy = known ?? bot.EnemyController.GetEnemy(playerProfileID, true);
                     if (enemy != null)
                     {
-                        // The blast is a noise at the explosion point, not at the thrower: bots learn where it went off, never where the thrower stands.
+                        // A bot that does not know the thrower learns only where the blast went off. A bot that knows him gets an estimate of his position,
+                        // wide, and wider still when it is not in combat with him (then centred on where it last knew him, not where he is). Never shared with the squad.
                         Vector3 estimatedThrowPosition = explosionPosition;
-                        // Not shared with the squad: the report carries no knowledge of the thrower.
+                        bool isDanger = distance < 100f || enemy.InLineOfSight;
+                        if (botKnowsThrower)
+                        {
+                            ForkSettings fork = SAINPlugin.LoadedPreset.GlobalSettings.Fork;
+                            bool engaged = bot.GoalEnemy == enemy;
+                            float toThrower = (bot.Position - enemy.EnemyPosition).magnitude;
+                            float min = engaged ? fork.ShotGrenadeEngagedMin : fork.ShotGrenadeKnownMin;
+                            float fraction = engaged ? fork.ShotGrenadeEngagedFraction : fork.ShotGrenadeKnownFraction;
+                            float max = Mathf.Max(engaged ? fork.ShotGrenadeEngagedMax : fork.ShotGrenadeKnownMax, min);
+                            float radius = Mathf.Clamp(toThrower * fraction, min, max);
+                            Vector3 center = engaged ? enemy.EnemyPosition : (enemy.LastKnownPosition ?? explosionPosition);
+                            Vector2 offset = UnityEngine.Random.insideUnitCircle * radius;
+                            estimatedThrowPosition = center + new Vector3(offset.x, 0f, offset.y);
+                            isDanger = engaged && isDanger;
+                        }
 
                         SAINHearingReport report = new()
                         {
                             position = estimatedThrowPosition,
                             soundType = SAINSoundType.GrenadeExplosion,
                             placeType = EEnemyPlaceType.Hearing,
-                            isDanger = distance < 100f || enemy.InLineOfSight,
+                            isDanger = isDanger,
                             shallReportToSquad = false,
                         };
                         enemy.Hearing.SetHeard(report, currentTime);
