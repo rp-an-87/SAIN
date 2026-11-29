@@ -37,6 +37,12 @@ internal class RelocateAction(BotOwner bot) : BotAction(bot, "Relocate"), IBotAc
         {
             return;
         }
+        // A retreating bot that senses you behind it glances back now and then (see ShotReactionClass.TickPursuit).
+        if (Bot.ShotReaction.TryGetPursuitGlance(out Vector3 glancePoint))
+        {
+            Bot.Steering.LookToPoint(glancePoint);
+            return;
+        }
         Bot.Steering.LookToMovingDirection();
     }
 

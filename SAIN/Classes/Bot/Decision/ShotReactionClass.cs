@@ -5500,6 +5500,7 @@ public class ShotReactionClass : BotComponentClassBase
         t = ShotPerf.Start();
         TryProximityInterrupt(now);
         TryOtherEnemyInterrupt(now);
+        TickPursuit(now);
         ShotPerf.Stop(ShotPerf.Interrupts, t);
         t = ShotPerf.Start();
         LogCloseDiagnostics(now);
@@ -5507,6 +5508,133 @@ public class ShotReactionClass : BotComponentClassBase
         t = ShotPerf.Start();
         TickSafetyNet(now);
         ShotPerf.Stop(ShotPerf.Tail, t);
+    }
+
+    // ---- Pursuit awareness: a retreating bot that notices it is being followed ----
+
+    private float _pursuitNextSense;
+    private bool _pursuitSensed;
+    private string _pursuitHow = "";
+    private float _pursuitNextGlance;
+    private float _pursuitGlanceUntil;
+    private bool _pursuitGlanceOpen;
+    private Vector3 _pursuitGlancePoint;
+    private float _pursuitConfirmedUntil;
+
+    /// <summary>True while a retreating bot looks back (the relocate action steers its head to the point).</summary>
+    public bool TryGetPursuitGlance(out Vector3 point)
+    {
+        point = _pursuitGlancePoint;
+        return Relocating && _pursuitGlanceOpen;
+    }
+
+    private bool IsOutOfStamina()
+    {
+        var stamina = Bot.Player?.Physical?.Stamina;
+        return stamina != null && stamina.NormalValue <= GlobalSettings.Fork.ShotPursuitExhaustedStamina;
+    }
+
+    /// <summary>
+    /// Does the bot sense the player behind it? Yes when it sees him; otherwise when he is moving and inside the bot's own footstep hearing range
+    /// (always inside the close range, a falling chance out to the far range, headphones change both), the same model its hearing uses.
+    /// </summary>
+    private bool SensesPursuer(Enemy enemy, out float distance, out string how)
+    {
+        how = "";
+        distance = (enemy.EnemyPlayer.Position - Bot.Position).magnitude;
+        if (enemy.IsVisible)
+        {
+            how = "sees";
+            return true;
+        }
+        var hearing = SAINPlugin.LoadedPreset.GlobalSettings.Hearing;
+        bool phones = Bot.PlayerComponent.Equipment.GearInfo.HasEarPiece;
+        float close = phones ? hearing.HEAR_CHANCE_MIN_DIST_HEADPHONES : hearing.HEAR_CHANCE_MIN_DIST;
+        float far = phones ? hearing.MaxFootstepAudioDistance : hearing.MaxFootstepAudioDistanceNoHeadphones;
+        var playerComponent = enemy.EnemyPlayerComponent;
+        if (distance > far || playerComponent == null || playerComponent.Transform.VelocityData.VelocityMagnitudeNormal < hearing.HEAR_CHANCE_NOTMOVING_VELOCITY)
+        {
+            return false;
+        }
+        float chance = distance <= close ? 1f : 1f - (distance - close) / Mathf.Max(far - close, 0.1f);
+        if (Random.value > chance)
+        {
+            return false;
+        }
+        how = "hears";
+        return true;
+    }
+
+    /// <summary>
+    /// While retreating: a bot that senses you behind it glances back every few seconds. A glance that finds you in sight (and the sense still holds) confirms the pursuit;
+    /// a confirmed pursuit with the bot out of stamina and you inside its weapon reach ends the run: it turns and fights.
+    /// </summary>
+    private void TickPursuit(float now)
+    {
+        ForkSettings fork = GlobalSettings.Fork;
+        if (!Relocating || !fork.ShotPursuitAwareness || _enemy == null || !Enemy.IsEnemyActive(_enemy) || _enemy.EnemyPlayer == null)
+        {
+            _pursuitGlanceOpen = false;
+            _pursuitSensed = false;
+            _pursuitNextGlance = 0f;
+            _pursuitNextSense = 0f;
+            _pursuitConfirmedUntil = 0f;
+            return;
+        }
+
+        float distance;
+        if (now >= _pursuitNextSense)
+        {
+            _pursuitNextSense = now + 1f;
+            _pursuitSensed = SensesPursuer(_enemy, out distance, out _pursuitHow);
+            if (_pursuitSensed && _pursuitNextGlance <= 0f)
+            {
+                _pursuitNextGlance = now + Random.Range(1f, 2f);
+            }
+        }
+        distance = (_enemy.EnemyPlayer.Position - Bot.Position).magnitude;
+
+        if (_pursuitGlanceOpen)
+        {
+            if (now >= _pursuitGlanceUntil)
+            {
+                _pursuitGlanceOpen = false;
+                bool found = _pursuitSensed && (_enemy.IsVisible || _enemy.InLineOfSight);
+                bool tired = IsOutOfStamina();
+                LogEvent($"pursuit: glanced back, {(found ? "he is following" : "nobody in sight")} ({_pursuitHow} at {distance:0} m), stamina {Bot.Player.Physical.Stamina.NormalValue:0.00}{(tired ? " (out)" : "")}");
+                if (found)
+                {
+                    _pursuitConfirmedUntil = now + fork.ShotPursuitAwareTime;
+                }
+                bool wasTired = tired;
+                float min = wasTired ? fork.ShotPursuitGlanceMinExhausted : fork.ShotPursuitGlanceMin;
+                float max = Mathf.Max(wasTired ? fork.ShotPursuitGlanceMaxExhausted : fork.ShotPursuitGlanceMax, min);
+                _pursuitNextGlance = now + Random.Range(min, max);
+            }
+        }
+        else if (_pursuitSensed && now >= _pursuitNextGlance)
+        {
+            _pursuitGlanceOpen = true;
+            _pursuitGlanceUntil = now + fork.ShotPursuitGlanceTime;
+            Vector3 point = _enemy.EnemyPlayer.Position;
+            if (!_enemy.IsVisible)
+            {
+                Vector3 scatter = Random.onUnitSphere * (distance * 0.15f);
+                scatter.y = 0f;
+                point = (_enemy.LastKnownPosition ?? point) + scatter;
+            }
+            _pursuitGlancePoint = point;
+        }
+
+        if (now < _pursuitConfirmedUntil && IsOutOfStamina())
+        {
+            float reach = Mathf.Max(Bot.Info.WeaponInfo.EffectiveWeaponDistance, 1f);
+            if (distance <= reach)
+            {
+                _pursuitConfirmedUntil = 0f;
+                InterruptToFight(_enemy, now, $"pursued ({_pursuitHow}) at {distance:0} m, reach {reach:0} m, out of stamina ({Bot.Player.Physical.Stamina.NormalValue:0.00})");
+            }
+        }
     }
 
     private void TickSafetyNet(float now)

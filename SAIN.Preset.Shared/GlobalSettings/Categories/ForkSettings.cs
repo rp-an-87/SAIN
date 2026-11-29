@@ -2780,6 +2780,61 @@ public class ForkSettings : SAINSettingsBase<ForkSettings>, ISAINSettings
     [MinMax(0.5f, 10f, 10f)]
     public float ShotRetreatStallMinProgress = 2f;
 
+    [DataMember]
+    [Category("Shot Reaction: Pursuit awareness/Retreat")]
+    [Name("Pursuit Awareness")]
+    [Description("On = a retreating bot notices when you are following it (it sees you, or hears you running within its own footstep hearing range), glances back every few seconds, and when a glance confirms you are on its tail while it is out of stamina and you are within its weapon reach it stops running and fights. Off = a retreating bot never reacts to being followed. Related: the other Pursuit settings, Close Interrupt Distance.")]
+    public bool ShotPursuitAwareness = true;
+
+    [DataMember]
+    [Category("Shot Reaction: Pursuit awareness/Retreat")]
+    [Name("Glance Interval Min (s)")]
+    [Description("Shortest time between look-backs of a retreating bot that senses you behind it. The first glance comes 1-2 s after the sense starts. Related: Glance Interval Max, Exhausted Glance Interval.")]
+    [MinMax(0.5f, 20f, 10f)]
+    public float ShotPursuitGlanceMin = 3f;
+
+    [DataMember]
+    [Category("Shot Reaction: Pursuit awareness/Retreat")]
+    [Name("Glance Interval Max (s)")]
+    [Description("Longest time between look-backs of a retreating bot that senses you behind it. Related: Glance Interval Min.")]
+    [MinMax(0.5f, 30f, 10f)]
+    public float ShotPursuitGlanceMax = 5f;
+
+    [DataMember]
+    [Category("Shot Reaction: Pursuit awareness/Retreat")]
+    [Name("Exhausted Glance Interval Min (s)")]
+    [Description("Shortest time between look-backs while the bot is out of stamina (it is slowest then and knows it). Related: Exhausted Stamina.")]
+    [MinMax(0.5f, 20f, 10f)]
+    public float ShotPursuitGlanceMinExhausted = 1.5f;
+
+    [DataMember]
+    [Category("Shot Reaction: Pursuit awareness/Retreat")]
+    [Name("Exhausted Glance Interval Max (s)")]
+    [Description("Longest time between look-backs while the bot is out of stamina. Related: Exhausted Glance Interval Min.")]
+    [MinMax(0.5f, 30f, 10f)]
+    public float ShotPursuitGlanceMaxExhausted = 3f;
+
+    [DataMember]
+    [Category("Shot Reaction: Pursuit awareness/Retreat")]
+    [Name("Glance Duration (s)")]
+    [Description("How long a look-back lasts. The bot turns its head to where it expects you, so it can see you (and fire at you if it does) before it looks along its path again. Sprinting is interrupted while it looks back.")]
+    [MinMax(0.1f, 3f, 10f)]
+    public float ShotPursuitGlanceTime = 0.6f;
+
+    [DataMember]
+    [Category("Shot Reaction: Pursuit awareness/Retreat")]
+    [Name("Exhausted Stamina")]
+    [Description("The bot counts as out of stamina at or below this share of its stamina (0 to 1). Sprinting pauses at 1% for a retreat, so a small value like 0.1 means 'about to stop sprinting'. Related: Pursuit Awareness.")]
+    [MinMax(0f, 1f, 100f)]
+    public float ShotPursuitExhaustedStamina = 0.1f;
+
+    [DataMember]
+    [Category("Shot Reaction: Pursuit awareness/Retreat")]
+    [Name("Confirmed Pursuit Memory (s)")]
+    [Description("After a glance confirms you are following (you are in sight and within the chase range), the bot counts as pursued for this many seconds: if it runs out of stamina in that time with you inside its weapon reach, it fights. Related: Pursuit Awareness.")]
+    [MinMax(0.5f, 20f, 10f)]
+    public float ShotPursuitAwareTime = 3f;
+
     public override void Init(List<ISAINSettings> list)
     {
         list.Add(this);
