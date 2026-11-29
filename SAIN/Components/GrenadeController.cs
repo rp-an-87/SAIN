@@ -102,10 +102,9 @@ public class GrenadeController(BotManagerComponent controller) : BotManagerBase(
                     Enemy enemy = bot.EnemyController.GetEnemy(playerProfileID, true);
                     if (enemy != null)
                     {
-                        float dispersion = distance / 10f;
-                        Vector3 random = UnityEngine.Random.onUnitSphere * dispersion;
-                        random.y = 0;
-                        Vector3 estimatedThrowPosition = enemy.EnemyPosition + random;
+                        // The blast is a noise at the explosion point, not at the thrower: bots learn where it went off, never where the thrower stands.
+                        Vector3 estimatedThrowPosition = explosionPosition;
+                        // Not shared with the squad: the report carries no knowledge of the thrower.
 
                         SAINHearingReport report = new()
                         {
@@ -113,7 +112,7 @@ public class GrenadeController(BotManagerComponent controller) : BotManagerBase(
                             soundType = SAINSoundType.GrenadeExplosion,
                             placeType = EEnemyPlaceType.Hearing,
                             isDanger = distance < 100f || enemy.InLineOfSight,
-                            shallReportToSquad = true,
+                            shallReportToSquad = false,
                         };
                         enemy.Hearing.SetHeard(report, currentTime);
                     }
