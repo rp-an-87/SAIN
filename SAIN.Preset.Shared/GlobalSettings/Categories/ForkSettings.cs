@@ -362,6 +362,12 @@ public class ForkSettings : SAINSettingsBase<ForkSettings>, ISAINSettings
 
     [DataMember]
     [Category("Shot Reaction: Knowing Where The Shooter Is/Uncertainty effects")]
+    [Name("Blind Fire Needs Line Of Fire")]
+    [Description("The blind fire at the rough shot area (Fight search, Fight On) checks that a bullet from the gun can reach the aim point. If a wall is in the way, the bot aims at a point it can see near where the enemy was last known (SAIN's own suppression point), or holds fire when there is none. Off = fires at the area whatever is in between.")]
+    public bool ShotBlindFireNeedsLineOfFire = true;
+
+    [DataMember]
+    [Category("Shot Reaction: Knowing Where The Shooter Is/Uncertainty effects")]
     [Name("Grenade Max Uncertainty")]
     [Description("A bot throws a grenade at the rough shot area only while its uncertainty (meters) is at most this (a grenade's splash is only a few meters wide). 0 = no limit. Related: Limits the grenades in Squad and Grenades.")]
     [MinMax(0f, 100f, 1f)]

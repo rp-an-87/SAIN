@@ -2952,8 +2952,79 @@ public class ShotReactionClass : BotComponentClassBase
             }
             return;
         }
-        Vector3 aim = area + Vector3.up * 1.2f;
+        Vector3? aimPoint = BlindFireAim(area, enemy);
+        if (aimPoint == null)
+        {
+            Bot.Suppression.ResetSuppressing();
+            LogBlindFireBlocked("Fight");
+            return;
+        }
+        Vector3 aim = aimPoint.Value;
         LogBlindFire("Fight", Bot.Suppression.SuppressPosition(aim, enemy), aim);
+    }
+
+    private Vector3 _blindAimKeyArea;
+    private Vector3 _blindAimKeyFrom;
+    private Vector3? _blindAimResult;
+    private float _blindAimCheckTime = -999f;
+    private float _nextBlindBlockedLog;
+
+    /// <summary>
+    /// Where the blind fire aims: the rough area (1.2 m up) if a bullet from the gun can reach it, else SAIN's visible suppression point near where the enemy was last known,
+    /// else null (no clear line: hold fire). One or two linecasts, re-checked at most every 0.3 s, or sooner when the area or the bot moved.
+    /// </summary>
+    private Vector3? BlindFireAim(Vector3 area, Enemy enemy)
+    {
+        Vector3 aim = area + Vector3.up * 1.2f;
+        if (!GlobalSettings.Fork.ShotBlindFireNeedsLineOfFire)
+        {
+            return aim;
+        }
+        Vector3 from = Bot.Transform.WeaponData.FirePort;
+        float now = Time.time;
+        if (
+            now - _blindAimCheckTime < 0.3f
+            && (area - _blindAimKeyArea).sqrMagnitude < 1f
+            && (from - _blindAimKeyFrom).sqrMagnitude < 0.25f
+        )
+        {
+            return _blindAimResult;
+        }
+        _blindAimCheckTime = now;
+        _blindAimKeyArea = area;
+        _blindAimKeyFrom = from;
+
+        Vector3? result = null;
+        if (!Physics.Linecast(from, aim, LayersMaskController.HighPolyWithTerrainMaskAI))
+        {
+            result = aim;
+        }
+        else
+        {
+            Vector3? visible = enemy?.SuppressionTarget;
+            if (visible != null && !Physics.Linecast(from, visible.Value, LayersMaskController.HighPolyWithTerrainMaskAI))
+            {
+                result = visible;
+            }
+        }
+        _blindAimResult = result;
+        return result;
+    }
+
+    private void LogBlindFireBlocked(string mode)
+    {
+        _blindFiring = false;
+        if (!GlobalSettings.Fork.ShotReactionLog)
+        {
+            return;
+        }
+        float now = Time.time;
+        if (now < _nextBlindBlockedLog)
+        {
+            return;
+        }
+        _nextBlindBlockedLog = now + 1f;
+        LogEvent($"blind fire ({mode}): not firing: a wall is in the way of the area and there is no visible point near it");
     }
 
     public void FightSearchEnded()
@@ -3068,7 +3139,14 @@ public class ShotReactionClass : BotComponentClassBase
         {
             return false;
         }
-        Vector3 aim = area + Vector3.up * 1.2f;
+        Vector3? aimPoint = BlindFireAim(area, enemy);
+        if (aimPoint == null)
+        {
+            Bot.Suppression.ResetSuppressing();
+            LogBlindFireBlocked("Fight On");
+            return false;
+        }
+        Vector3 aim = aimPoint.Value;
         bool fired = Bot.Suppression.SuppressPosition(aim, enemy);
         LogBlindFire("Fight On", fired, aim);
         return fired;
