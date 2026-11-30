@@ -388,6 +388,13 @@ public class ForkSettings : SAINSettingsBase<ForkSettings>, ISAINSettings
     public float ScavFirstShotDelayMax = 1.3f;
 
     [DataMember]
+    [Category("Weather Vision Effects - Night")]
+    [Name("Night Spot Slowdown Without NVG Or Light")]
+    [Description("At night a bot that is not using night vision goggles and has no flashlight on spots targets this many times slower, scaled by how dark it is (full at night, none by day). It applies at every distance, including close range, which the normal night rule leaves untouched. The player's own light, flares and lit areas still cancel it. 1 = off.")]
+    [MinMax(1f, 10f, 100f)]
+    public float NightNoNvgSpotSlowdown = 3f;
+
+    [DataMember]
     [Category("Shot Reaction: Knowing Where The Shooter Is/Uncertainty effects")]
     [Name("Grenade Max Uncertainty")]
     [Description("A bot throws a grenade at the rough shot area only while its uncertainty (meters) is at most this (a grenade's splash is only a few meters wide). 0 = no limit. Related: Limits the grenades in Squad and Grenades.")]

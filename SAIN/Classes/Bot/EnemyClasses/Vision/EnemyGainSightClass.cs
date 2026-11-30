@@ -284,6 +284,30 @@ public static class EnemyGainSightClass
 
     private static float CalcTimeModifier(bool flareEnabled, Enemy Enemy)
     {
+        float result = CalcTimeModifierBase(flareEnabled, Enemy);
+
+        // Fork: at night a bot without NVGs or its own flashlight on spots much slower, also at close range.
+        float slowdown = SAINPlugin.LoadedPreset.GlobalSettings.Fork.NightNoNvgSpotSlowdown;
+        float baseMod = BaseTimeModifier(flareEnabled);
+        if (slowdown <= 1f || baseMod <= 1f)
+        {
+            return result;
+        }
+        var botOwner = Enemy.BotOwner;
+        if (botOwner.NightVision.UsingNow || botOwner.BotLight?.IsEnable == true)
+        {
+            return result;
+        }
+        if (EnemyUsingLight(out _, Enemy) || EnemyInRangeOfLight(Enemy.RealDistance, false, Enemy))
+        {
+            return result;
+        }
+        float darkness = Mathf.InverseLerp(1f, Mathf.Max(1.01f, GlobalSettingsClass.Instance.Look.Time.TIME_GAIN_SIGHT_SCALE_MAX), baseMod);
+        return result * Mathf.Lerp(1f, slowdown, darkness);
+    }
+
+    private static float CalcTimeModifierBase(bool flareEnabled, Enemy Enemy)
+    {
         float baseModifier = BaseTimeModifier(flareEnabled);
 
         if (baseModifier <= 1f)
