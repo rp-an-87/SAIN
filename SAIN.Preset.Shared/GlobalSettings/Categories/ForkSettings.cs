@@ -374,6 +374,20 @@ public class ForkSettings : SAINSettingsBase<ForkSettings>, ISAINSettings
     public float SprintStopRampTime = 0.5f;
 
     [DataMember]
+    [Category("Aiming")]
+    [Name("Scav First Shot Delay Min (s)")]
+    [Description("Scavs (assault, assaultGroup, cursedAssault, crazyAssaultEvent) do not start shooting at the player until this many seconds after they first see the player (a random time between Min and Max, rolled per sighting). Not applied when the player has hit them or shot close to them, or when they saw the player less than 3 s ago. Max 0 = off.")]
+    [MinMax(0f, 5f, 100f)]
+    public float ScavFirstShotDelayMin = 0.7f;
+
+    [DataMember]
+    [Category("Aiming")]
+    [Name("Scav First Shot Delay Max (s)")]
+    [Description("Upper end of the random first-shot delay for scavs, see Min. 0 = the delay is off.")]
+    [MinMax(0f, 5f, 100f)]
+    public float ScavFirstShotDelayMax = 1.3f;
+
+    [DataMember]
     [Category("Shot Reaction: Knowing Where The Shooter Is/Uncertainty effects")]
     [Name("Grenade Max Uncertainty")]
     [Description("A bot throws a grenade at the rough shot area only while its uncertainty (meters) is at most this (a grenade's splash is only a few meters wide). 0 = no limit. Related: Limits the grenades in Squad and Grenades.")]
