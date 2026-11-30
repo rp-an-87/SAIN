@@ -70,11 +70,22 @@ public class PlayerMovementController
         const float SLOW_COEF = 10f;
         if (shallSprint || player.IsSprintEnabled)
         {
+            _lastSprintTime = Time.time;
             ChangeSpeed(player, 1f - playerSpeed);
         }
         else
         {
             float targetSpeed = _targetMoveSpeed;
+            // Fork: after a sprint the speed eases from full down to the target instead of dropping at once.
+            float ramp = GlobalSettingsClass.Instance.Fork.SprintStopRampTime;
+            if (ramp > 0f)
+            {
+                float since = Time.time - _lastSprintTime;
+                if (since < ramp)
+                {
+                    targetSpeed = Mathf.Max(targetSpeed, Mathf.Lerp(1f, targetSpeed, since / ramp));
+                }
+            }
             if (magnitude <= START_SLOW_DIST)
             {
                 targetSpeed *= (magnitude / SLOW_COEF);
@@ -126,6 +137,7 @@ public class PlayerMovementController
     }
 
     private float _targetMoveSpeed;
+    private float _lastSprintTime = -999f;
 
     private Vector3 RandomSwayOffset;
 

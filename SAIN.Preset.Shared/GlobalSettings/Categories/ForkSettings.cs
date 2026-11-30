@@ -367,6 +367,13 @@ public class ForkSettings : SAINSettingsBase<ForkSettings>, ISAINSettings
     public bool ShotBlindFireNeedsLineOfFire = true;
 
     [DataMember]
+    [Category("Movement")]
+    [Name("Sprint Stop Ramp Time (s)")]
+    [Description("When a bot ends a sprint (dog fight, cover, a new decision) its move speed eases down from full over this many seconds, instead of dropping to the new target in one frame. Sprint to dog fight to strafe no longer looks instant. 0 = off.")]
+    [MinMax(0f, 2f, 100f)]
+    public float SprintStopRampTime = 0.5f;
+
+    [DataMember]
     [Category("Shot Reaction: Knowing Where The Shooter Is/Uncertainty effects")]
     [Name("Grenade Max Uncertainty")]
     [Description("A bot throws a grenade at the rough shot area only while its uncertainty (meters) is at most this (a grenade's splash is only a few meters wide). 0 = no limit. Related: Limits the grenades in Squad and Grenades.")]
