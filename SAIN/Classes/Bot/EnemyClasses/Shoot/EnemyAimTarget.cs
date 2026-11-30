@@ -243,7 +243,7 @@ public class EnemyAimTarget(EnemyData enemyData) : EnemyBase(enemyData, enemyDat
         var weapon = bot.Info.WeaponInfo;
         Logger.LogInfoAlways(
             $"[AimLog] t={Time.time:0.0} {bot.name} [{bot.Info.Profile.WildSpawnType}] shoots at you: dist {Enemy.RealDistance:0} m, aim height {endPoint.y - feet:0.00} m above your feet "
-                + $"(real target {realPoint.y - feet:0.00}), chosen part {(_chosen.HasValue ? _chosen.Value.ToString() : "none")}, head only {OnlyHeadCanBeShot()}, head declined {_headDeclined}, "
+                + $"(real target {realPoint.y - feet:0.00}), chosen part {(_chosen.HasValue ? _chosen.Value.ToString() : "none")}, head peek (no torso) {OnlyHeadCanBeShot()}, head declined {_headDeclined}, "
                 + $"scatter {scatter.magnitude:0.00} m, optic {bot.PlayerComponent.Equipment.CurrentWeaponInfo?.HasOptic}, fire mode {weapon.SelectedFireMode}, your pose {Enemy.EnemyPlayer.Pose}"
         );
     }
@@ -263,7 +263,8 @@ public class EnemyAimTarget(EnemyData enemyData) : EnemyBase(enemyData, enemyDat
         }
         foreach (var pair in parts)
         {
-            if (pair.Key != EBodyPart.Head && pair.Value.CanShoot)
+            // Head peek: the head is shootable and no torso part is. Arms (and legs) showing next to the head do not count as a body to aim at.
+            if ((pair.Key == EBodyPart.Chest || pair.Key == EBodyPart.Stomach) && pair.Value.CanShoot)
             {
                 return false;
             }
@@ -272,7 +273,7 @@ public class EnemyAimTarget(EnemyData enemyData) : EnemyBase(enemyData, enemyDat
     }
 
     /// <summary>
-    /// Extra aim error, always, while only the head is shootable: a random offset in a disc (meters) perpendicular to the line of sight,
+    /// Extra aim error, always, while the head is shootable but no torso part is (head alone, or head with an arm or leg showing): a random offset in a disc (meters) perpendicular to the line of sight,
     /// re-rolled every 0.3 s so each burst or tap is independent. Zero when the debuff does not apply. Mostly misses the head (it lands on the cover or past it).
     /// </summary>
     public Vector3 HeadScatter(Vector3 aimPoint, Vector3 origin)
