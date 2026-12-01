@@ -541,6 +541,13 @@ public class ForkSettings : SAINSettingsBase<ForkSettings>, ISAINSettings
 
     [DataMember]
     [Category("Shot Reaction: Knowing Where The Shooter Is/Rough area rings")]
+    [Name("Raider Player Pull Cap")]
+    [Description("How many raiders may already be after the player before more raiders (any squad) stop being pulled onto the player by alerts, reports and shared sightings. A raider that sees the player itself is not limited, and a raider already after the player keeps going. The rest keep their own target (PMC bots, patrol). 0 = no cap. Related: Alerts And Reports Mark The Player Known; Labs raiders all rushing the player.")]
+    [MinMax(0f, 30f, 1f)]
+    public float RaiderPlayerPullCap = 4f;
+
+    [DataMember]
+    [Category("Shot Reaction: Knowing Where The Shooter Is/Rough area rings")]
     [Name("Sightings Shared As Rough Points In All Squads")]
     [Description("On = when a PMC, raider, scav or cultist sees the player, its squadmates get a rough point inside a ring (after the squad alert delay), narrowed like every rough area, instead of the exact position at once. Rogues and Goons always work this way (see Delayed Call-In). Bosses and followers keep the vanilla exact sharing. Off = ordinary squads share exactly. Related: Ordinary squads. Uses the Squad Alert Delay (Squad and Grenades) and the ring settings above. Rogue reports have their own settings in Rogue Behaviour.")]
     public bool ShotSightingRingsSquads = true;

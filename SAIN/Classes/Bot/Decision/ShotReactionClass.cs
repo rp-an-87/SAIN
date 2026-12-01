@@ -2297,6 +2297,10 @@ public class ShotReactionClass : BotComponentClassBase
         {
             return;
         }
+        if (RaiderPullCapped(enemy))
+        {
+            return;
+        }
         SAINHearingReport report = new()
         {
             position = point,
@@ -2307,6 +2311,53 @@ public class ShotReactionClass : BotComponentClassBase
         };
         enemy.Hearing.SetHeard(report, Time.time);
         enemy.Hearing.EnemyHeardFromPeace = false;
+    }
+
+    private float _nextPullCapLog;
+
+    /// <summary>
+    /// Raider Player Pull Cap: second-hand information (alert, report, shared sighting) only pulls a raider onto the player while fewer than the cap's number of raiders are already
+    /// after the player. A raider that already has the player as its goal enemy is never blocked, and one that sees the player itself does not come through here.
+    /// </summary>
+    private bool RaiderPullCapped(Enemy enemy)
+    {
+        int cap = (int)GlobalSettings.Fork.RaiderPlayerPullCap;
+        if (cap <= 0 || enemy.EnemyPlayer?.IsYourPlayer != true || Bot.Info.Profile.WildSpawnType != WildSpawnType.pmcBot)
+        {
+            return false;
+        }
+        if (Bot.GoalEnemy?.EnemyPlayer?.IsYourPlayer == true)
+        {
+            return false;
+        }
+        BotManagerComponent manager = BotManagerComponent.Instance;
+        if (manager?.Bots == null)
+        {
+            return false;
+        }
+        int after = 0;
+        foreach (BotComponent other in manager.Bots.Values)
+        {
+            if (other == null || other == Bot || other.BotOwner == null || other.BotOwner.IsDead || other.Info.Profile.WildSpawnType != WildSpawnType.pmcBot)
+            {
+                continue;
+            }
+            if (other.GoalEnemy?.EnemyPlayer?.IsYourPlayer == true)
+            {
+                after++;
+            }
+        }
+        if (after < cap)
+        {
+            return false;
+        }
+        float now = Time.time;
+        if (now >= _nextPullCapLog)
+        {
+            _nextPullCapLog = now + 5f;
+            LogEvent($"raider pull cap: {after} raiders are already after the player (cap {cap}), this one keeps its own target");
+        }
+        return true;
     }
 
     /// <summary>A squadmate's hit or kill: this bot reacts after a short delay (not at once).</summary>
