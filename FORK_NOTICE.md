@@ -68,3 +68,4 @@ Personal fork of **SAIN** (Solarint's AI Modifications), 4.2.0+ line maintained 
 ## AI use
 
 Changes in this fork are written with AI assistance (Claude Code). The fork is personal and not meant to be sent upstream as is.
+- Spotting a still player (`EnemyGainSightClass.cs`, `VisionSpeedSettings.cs`): `Movement.StationarySpotCoef` (default 1 = off) slows spotting of a player standing still, fading out as they start to move. Head turning (`predictivesmooth.cs`) now rotates yaw and pitch separately, so sharp turns no longer sweep the look direction up toward the sky.
