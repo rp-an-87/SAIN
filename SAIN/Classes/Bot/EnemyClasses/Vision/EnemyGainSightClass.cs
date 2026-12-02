@@ -526,8 +526,19 @@ public static class EnemyGainSightClass
         {
             return 1f;
         }
-        return Mathf.Lerp(1, Settings.Movement.MOVEMENT_VISION_MULTIPLIER, Enemy.Vision.EnemyVelocity);
+        float velocity = Enemy.Vision.EnemyVelocity;
+        float result = Mathf.Lerp(1, Settings.Movement.MOVEMENT_VISION_MULTIPLIER, velocity);
+
+        // Fork: a player who stands still is spotted slower, fading out over the first slow steps.
+        float still = Settings.Movement.StationarySpotCoef;
+        if (still > 1f && !Enemy.IsAI)
+        {
+            result *= Mathf.Lerp(still, 1f, Mathf.Clamp01(velocity / STATIONARY_FADE_VELOCITY));
+        }
+        return result;
     }
+
+    private const float STATIONARY_FADE_VELOCITY = 0.15f;
 
     private static bool IsLastKnownAtSameElev(Enemy Enemy)
     {

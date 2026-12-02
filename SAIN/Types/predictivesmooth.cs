@@ -100,7 +100,13 @@ public static class PredictiveLookSmoothing
         Vector3 current = turnData.CurrentLookDirection;
         Vector3 target = turnData.LastTargetLookDirection;
 
-        float angle = Vector3.Angle(current, target);
+        // Yaw and pitch are turned separately: the shortest 3D arc between two sharply different headings
+        // bulges up (or down) over the top, and the head looked at the sky on sharp turns.
+        GetYawPitch(current, out float curYaw, out float curPitch);
+        GetYawPitch(target, out float tgtYaw, out float tgtPitch);
+        float dYaw = Mathf.DeltaAngle(curYaw, tgtYaw);
+        float dPitch = Mathf.DeltaAngle(curPitch, tgtPitch);
+        float angle = Mathf.Sqrt(dYaw * dYaw + dPitch * dPitch);
         float accel = config.TurnAcceleration > 0f ? config.TurnAcceleration : DEFAULT_TURN_ACCELERATION;
 
         float maxSpeed = config.MaxAngularVelocity;
@@ -117,9 +123,28 @@ public static class PredictiveLookSmoothing
         float step = Mathf.Min(speed * dt, angle);
         turnData.AngularSpeed = speed;
 
-        Vector3 next = angle > 0.0001f ? Vector3.RotateTowards(current, target, step * Mathf.Deg2Rad, 0f) : target;
+        Vector3 next = target;
+        if (angle > 0.0001f)
+        {
+            float frac = step / angle;
+            next = Quaternion.Euler(curPitch + dPitch * frac, curYaw + dYaw * frac, 0f) * Vector3.forward;
+        }
         turnData.CurrentLookDirection = ClampPitch(next, config.MinPitch);
         return turnData;
+    }
+
+    /// <summary>Yaw 0-360 and pitch -90..90 (Unity convention: negative pitch looks up) of a direction.</summary>
+    private static void GetYawPitch(Vector3 direction, out float yaw, out float pitch)
+    {
+        if (direction.sqrMagnitude < 0.0001f)
+        {
+            yaw = 0f;
+            pitch = 0f;
+            return;
+        }
+        Vector3 euler = Quaternion.LookRotation(direction, Vector3.up).eulerAngles;
+        yaw = euler.y;
+        pitch = Mathf.DeltaAngle(0f, euler.x);
     }
 
     /// <summary>Converts the old per-frame (60 fps) Slerp factor into a time constant in seconds.</summary>

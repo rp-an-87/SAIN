@@ -122,6 +122,16 @@ public class MovementVisibilitySettings : SAINSettingsBase<MovementVisibilitySet
     [MinMax(0.01f, 1f, 100f)]
     [Advanced]
     public float MOVEMENT_VISION_MULTIPLIER = 0.5f;
+
+    [DataMember]
+    [Name("Stationary Spot Coef")]
+    [Description(
+        "Fork: a player who stands still is spotted this many times slower (1 = off). Fades out as the player starts moving, "
+            + "so the movement modifier above takes over. Higher is slower."
+    )]
+    [MinMax(1f, 4f, 100f)]
+    [Advanced]
+    public float StationarySpotCoef = 1f;
 }
 
 [DataContract]
