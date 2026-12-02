@@ -64,8 +64,8 @@ Personal fork of **SAIN** (Solarint's AI Modifications), 4.2.0+ line maintained 
 - Dense fog compat for the Season Rotator fork (`SAINWeatherClass.cs`, `SAINVisionClass.cs`, `TimeSettings.cs`; off by default, `DenseFogEnabled`): fog values past SAIN's 0.018 cap reduce bot vision further, after the weather minimums, so thick fog events hurt bots as much as the player.
 - Bosses never flee (`ShotReactionClass.cs`, setting `BossesNeverFlee`, default on): the Boss and Follower brain groups (bosses and their guards, not Goons) skips the duel retreat and every relocation away from the player, so a boss that cannot hit the player no longer runs across the map.
 - Not built: leg or crippling damage behaviour (injured state is already part of the fight or flight weights), duel exposure gauge.
+- Spotting a still player (`EnemyGainSightClass.cs`, `VisionSpeedSettings.cs`): `Movement.StationarySpotCoef` (default 1 = off) slows spotting of a player standing still, fading out as they start to move. Head turning (`predictivesmooth.cs`) now rotates yaw and pitch separately, so sharp turns no longer sweep the look direction up toward the sky.
 
 ## AI use
 
 Changes in this fork are written with AI assistance (Claude Code). The fork is personal and not meant to be sent upstream as is.
-- Spotting a still player (`EnemyGainSightClass.cs`, `VisionSpeedSettings.cs`): `Movement.StationarySpotCoef` (default 1 = off) slows spotting of a player standing still, fading out as they start to move. Head turning (`predictivesmooth.cs`) now rotates yaw and pitch separately, so sharp turns no longer sweep the look direction up toward the sky.
