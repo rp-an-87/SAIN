@@ -65,6 +65,7 @@ Personal fork of **SAIN** (Solarint's AI Modifications), 4.2.0+ line maintained 
 - Bosses never flee (`ShotReactionClass.cs`, setting `BossesNeverFlee`, default on): the Boss and Follower brain groups (bosses and their guards, not Goons) skips the duel retreat and every relocation away from the player, so a boss that cannot hit the player no longer runs across the map.
 - Not built: leg or crippling damage behaviour (injured state is already part of the fight or flight weights), duel exposure gauge.
 - Spotting a still player (`EnemyGainSightClass.cs`, `VisionSpeedSettings.cs`): `Movement.StationarySpotCoef` (default 1 = off) slows spotting of a player standing still, fading out as they start to move. Head turning (`predictivesmooth.cs`) now rotates yaw and pitch separately, so sharp turns no longer sweep the look direction up toward the sky.
+- F6 editor search (`AttributesGUI.cs`, `BotSettingsEditor.cs`): the search of a Global Settings category now looks inside nested groups (it used to drop a group like Look > Time Settings unless the group's own name matched, so e.g. the fog settings were never found). A group with a match is shown open, categories without a match are left out while searching; Advanced/Developer rules unchanged.
 
 ## AI use
 

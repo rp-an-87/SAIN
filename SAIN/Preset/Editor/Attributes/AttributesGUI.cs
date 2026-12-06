@@ -113,7 +113,9 @@ public class AttributesGUI
                 return value;
             }
 
-            if (!ExpandableList(info, config.EntryHeight + 3, listDepth++, config))
+            // Fork: while searching, a group that holds a match is shown open (its header is not a toggle).
+            bool groupOpenForSearch = !string.IsNullOrEmpty(search) && (value is ISAINSettings || value is ISettingsGroup);
+            if (!ExpandableList(info, config.EntryHeight + 3, listDepth++, config, groupOpenForSearch))
             {
                 return value;
             }
@@ -693,8 +695,16 @@ public class AttributesGUI
         EndHorizontal(150);
     }
 
-    private static bool ExpandableList(ConfigInfoClass info, float height, int listDepth, GUIEntryConfig config)
+    private static bool ExpandableList(ConfigInfoClass info, float height, int listDepth, GUIEntryConfig config, bool forceOpen = false)
     {
+        if (forceOpen)
+        {
+            CreateLabelStyle();
+            BeginHorizontal(100f + (listDepth * config.SubList_Indent_Horizontal));
+            Box(new GUIContent(info.Name, info.Description), _labelStyle, Height(height));
+            EndHorizontal(100f);
+            return true;
+        }
         return ExpandableList(info.Name, info.Description, height, listDepth, config);
     }
 
@@ -1420,12 +1430,50 @@ public class AttributesGUI
         foreach (FieldInfo field in fieldInfos)
         {
             ConfigInfoClass configInfo = GetAttributeInfo(field);
-            if (SkipForSearch(configInfo, search))
+            // Fork: a nested group is kept when anything inside it matches, not when its own name does.
+            if (!string.IsNullOrEmpty(search) && configInfo != null && field.GetValue(obj) is object group && (group is ISAINSettings || group is ISettingsGroup))
+            {
+                if (!HasSearchMatch(group, search, 0))
+                {
+                    continue;
+                }
+            }
+            else if (SkipForSearch(configInfo, search))
             {
                 continue;
             }
             outputList.Add(configInfo);
         }
+    }
+
+    // True when a visible setting inside obj (nested groups included) matches the search.
+    public static bool HasSearchMatch(object obj, string search, int depth)
+    {
+        if (obj == null || depth > 6)
+        {
+            return false;
+        }
+        foreach (FieldInfo field in obj.GetType().GetFields())
+        {
+            ConfigInfoClass info = GetAttributeInfo(field);
+            if (info == null || info.DoNotShowGUI)
+            {
+                continue;
+            }
+            object value = field.GetValue(obj);
+            if (value is ISAINSettings || value is ISettingsGroup)
+            {
+                if (HasSearchMatch(value, search, depth + 1))
+                {
+                    return true;
+                }
+            }
+            else if (!SkipForSearch(info, search))
+            {
+                return true;
+            }
+        }
+        return false;
     }
 
     public static void EditAllValuesInObj(Category category, object categoryObject, out bool wasEdited, string search = null)

@@ -87,6 +87,12 @@ public static class BotSettingsEditor
             var attributes = categoryClass.CategoryInfo;
             object categoryObject = categoryClass.GetValue(settingsObject);
 
+            // Fork: while searching, categories without a match are left out.
+            if (!string.IsNullOrEmpty(search) && !AttributesGUI.HasSearchMatch(categoryObject, search, 0))
+            {
+                continue;
+            }
+
             BeginHorizontal(30);
 
             bool open = true;
