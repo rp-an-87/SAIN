@@ -227,6 +227,51 @@ internal class AimOffsetPatch : ModulePatch
     }
 }
 
+/// <summary>
+/// Fork: vanilla makes the first burst at a newly seen player miss by NEXT_SHOT_MISS_Y_OFFSET (1 m) straight UP. That was made for bots aiming at the chest (the shots fly over the head).
+/// With the dynamic aim part (stomach, arms, legs) the same offset lands at 1.5-2 m above the feet: head height. The miss is turned sideways instead, same size, perpendicular to the line of fire.
+/// </summary>
+internal class FirstSightMissSidewaysPatch : ModulePatch
+{
+    protected override MethodBase GetTargetMethod()
+    {
+        return AccessTools.Method(typeof(BotAimingData), nameof(BotAimingData.CalcTargetOffset));
+    }
+
+    [PatchPrefix]
+    public static void Prefix(BotAimingData __instance, out bool __state)
+    {
+        __state = __instance._nextShotMissCount > 0;
+    }
+
+    [PatchPostfix]
+    public static void Postfix(BotAimingData __instance, bool __state, ref Vector3 __result)
+    {
+        if (!__state || __result.y < 0.05f)
+        {
+            return;
+        }
+
+        float miss = __result.y;
+        Vector3 toTarget = __instance.RealTargetPoint - __instance._myWeapon.position;
+        toTarget.y = 0f;
+        if (toTarget.sqrMagnitude < 0.01f)
+        {
+            __result.y = 0f;
+            return;
+        }
+        Vector3 right = Vector3.Cross(Vector3.up, toTarget.normalized);
+        float sign = Random.value < 0.5f ? -1f : 1f;
+        Vector3 sideways = right * (sign * miss);
+        __result = new Vector3(__result.x + sideways.x, 0f, __result.z + sideways.z);
+
+        if (SAINPlugin.LoadedPreset.GlobalSettings.Fork.AimAtPlayerLog)
+        {
+            SAIN.Logger.LogInfoAlways($"[AimLog] t={Time.time:0.0} {__instance._owner.name} first-sight miss turned sideways: {miss:0.00} m up became {miss:0.00} m to the {(sign < 0f ? "left" : "right")}");
+        }
+    }
+}
+
 public class AimTimePatch : ModulePatch
 {
     protected override MethodBase GetTargetMethod()
