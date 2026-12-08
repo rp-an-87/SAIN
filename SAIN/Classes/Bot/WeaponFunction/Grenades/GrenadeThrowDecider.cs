@@ -8,9 +8,12 @@ namespace SAIN.SAINComponent.Classes.WeaponFunction;
 public class GrenadeThrowDecider : BotSubClass<BotGrenadeManager>, IBotDecisionClass
 {
     private const float MIN_THROW_DISPERSION = 0.5f;
-    private const float MAX_THROW_DISPERSION = 5f;
+    // Fork: a throw lands near the bot's last known place of the enemy, which after a sighting is only a metre or two off, so at range it was
+    // far too accurate (a grenade at the player's feet from 70 m). The scatter now grows fast with distance (0.5 m up to 10 m, 14 m from 40 m on)
+    // and the throw range is cut from 75 m to 45 m.
+    private const float MAX_THROW_DISPERSION = 14f;
     private const float MIN_THROW_DISTANCE_DISPERSION = 10f;
-    private const float MAX_THROW_DISTANCE_DISPERSION = 50f;
+    private const float MAX_THROW_DISTANCE_DISPERSION = 40f;
 
     private float _nextSayNeedGrenadeTime;
     private float _minThrowDistPercent;
@@ -78,7 +81,7 @@ public class GrenadeThrowDecider : BotSubClass<BotGrenadeManager>, IBotDecisionC
     private float _blindCornerDistToThrow = 5f;
     private float _blindCornerDistToLastKnown_Max_SQR = 25f;
     private float _checkThrowPos_HeightOffset = 0.25f;
-    private float _maxEnemyDistToCheckThrow = 75f;
+    private float _maxEnemyDistToCheckThrow = 45f;
     private float _friendlyCloseRecheckTime = 3f;
     private float _sayNeedGrenadeFreq = 10f;
     private float _sayNeedGrenadeChance = 5f;
