@@ -5650,6 +5650,7 @@ public class ShotReactionClass : BotComponentClassBase
     private float _pursuitNextGlance;
     private float _pursuitGlanceUntil;
     private bool _pursuitGlanceOpen;
+    private float _pursuitGlanceStartYaw;
     private Vector3 _pursuitGlancePoint;
     private float _pursuitConfirmedUntil;
 
@@ -5733,7 +5734,7 @@ public class ShotReactionClass : BotComponentClassBase
                 _pursuitGlanceOpen = false;
                 bool found = _pursuitSensed && (_enemy.IsVisible || _enemy.InLineOfSight);
                 bool tired = IsOutOfStamina();
-                LogEvent($"pursuit: glanced back, {(found ? "he is following" : "nobody in sight")} ({_pursuitHow} at {distance:0} m), stamina {Bot.Player.Physical.Stamina.NormalValue:0.00}{(tired ? " (out)" : "")}");
+                LogEvent($"pursuit: glanced back, {(found ? "he is following" : "nobody in sight")} ({_pursuitHow} at {distance:0} m), stamina {Bot.Player.Physical.Stamina.NormalValue:0.00}{(tired ? " (out)" : "")}, turned {Mathf.DeltaAngle(_pursuitGlanceStartYaw, Bot.Player.Rotation.x):0} deg");
                 if (found)
                 {
                     _pursuitConfirmedUntil = now + fork.ShotPursuitAwareTime;
@@ -5748,6 +5749,7 @@ public class ShotReactionClass : BotComponentClassBase
         {
             _pursuitGlanceOpen = true;
             _pursuitGlanceUntil = now + fork.ShotPursuitGlanceTime;
+            _pursuitGlanceStartYaw = Bot.Player.Rotation.x;
             Vector3 point = _enemy.EnemyPlayer.Position;
             if (!_enemy.IsVisible)
             {
