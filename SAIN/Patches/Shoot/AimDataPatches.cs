@@ -193,6 +193,7 @@ internal class AimOffsetPatch : ModulePatch
             bot.GoalEnemy.AimTarget.LogAim(bot, result, realTargetPoint, headScatter);
         }
 
+        FirstSightMissPatch.Apply(__instance, ref result);
         __instance.EndTargetPoint = result;
 
 #if DEBUG
@@ -224,15 +225,23 @@ internal class AimOffsetPatch : ModulePatch
                 bot.GoalEnemy.AimTarget.LogAim(bot, __instance.EndTargetPoint, __instance.RealTargetPoint, headScatter);
             }
         }
+        Vector3 end = __instance.EndTargetPoint;
+        FirstSightMissPatch.Apply(__instance, ref end);
+        __instance.EndTargetPoint = end;
     }
 }
 
 /// <summary>
-/// Fork: vanilla makes the first burst at a newly seen player miss by NEXT_SHOT_MISS_Y_OFFSET (1 m) straight UP. That was made for bots aiming at the chest (the shots fly over the head).
-/// With the dynamic aim part (stomach, arms, legs) the same offset lands at 1.5-2 m above the feet: head height. The miss is turned sideways instead, same size, perpendicular to the line of fire.
+/// Fork: vanilla makes the first shots at a newly seen player miss by NEXT_SHOT_MISS_Y_OFFSET (1 m) straight UP on top of the chosen aim part. That was made for bots aiming at the chest (the shots fly over the head).
+/// With the dynamic aim part (stomach, arms, legs) the same offset lands at 1.5-2 m above the feet: head height. Here the miss keeps its vanilla lifetime (until the next offset recalculation, at most about 1 s)
+/// but is a fixed point above the enemy's head (HeadClearance), whatever part was chosen. Without a head position the miss turns sideways instead (same size, perpendicular to the line of fire).
 /// </summary>
-internal class FirstSightMissSidewaysPatch : ModulePatch
+internal class FirstSightMissPatch : ModulePatch
 {
+    private const float HeadClearance = 0.6f;
+
+    private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<BotAimingData, object> _active = new();
+
     protected override MethodBase GetTargetMethod()
     {
         return AccessTools.Method(typeof(BotAimingData), nameof(BotAimingData.CalcTargetOffset));
@@ -247,28 +256,73 @@ internal class FirstSightMissSidewaysPatch : ModulePatch
     [PatchPostfix]
     public static void Postfix(BotAimingData __instance, bool __state, ref Vector3 __result)
     {
+        // Every offset calculation ends the previous miss; a new one starts only when vanilla just applied it.
+        _active.Remove(__instance);
         if (!__state || __result.y < 0.05f)
         {
             return;
         }
 
         float miss = __result.y;
+        __result.y = 0f;
+        bool log = SAINPlugin.LoadedPreset.GlobalSettings.Fork.AimAtPlayerLog;
+        if (HeadPoint(__instance) != null)
+        {
+            _active.Add(__instance, null);
+            if (log)
+            {
+                SAIN.Logger.LogInfoAlways($"[AimLog] t={Time.time:0.0} {__instance._owner.name} first-sight miss: aim held {HeadClearance:0.00} m above your head (vanilla: {miss:0.00} m above the chosen part)");
+            }
+            return;
+        }
+
         Vector3 toTarget = __instance.RealTargetPoint - __instance._myWeapon.position;
         toTarget.y = 0f;
         if (toTarget.sqrMagnitude < 0.01f)
         {
-            __result.y = 0f;
             return;
         }
         Vector3 right = Vector3.Cross(Vector3.up, toTarget.normalized);
         float sign = Random.value < 0.5f ? -1f : 1f;
         Vector3 sideways = right * (sign * miss);
         __result = new Vector3(__result.x + sideways.x, 0f, __result.z + sideways.z);
-
-        if (SAINPlugin.LoadedPreset.GlobalSettings.Fork.AimAtPlayerLog)
+        if (log)
         {
-            SAIN.Logger.LogInfoAlways($"[AimLog] t={Time.time:0.0} {__instance._owner.name} first-sight miss turned sideways: {miss:0.00} m up became {miss:0.00} m to the {(sign < 0f ? "left" : "right")}");
+            SAIN.Logger.LogInfoAlways($"[AimLog] t={Time.time:0.0} {__instance._owner.name} first-sight miss: no head position, {miss:0.00} m up became {miss:0.00} m sideways");
         }
+    }
+
+    /// <summary>While a first-sight miss is active, the aim point is never lower than HeadClearance above the enemy's head.</summary>
+    public static void Apply(BotAimingData data, ref Vector3 aimPoint)
+    {
+        if (!_active.TryGetValue(data, out _))
+        {
+            return;
+        }
+        Vector3? head = HeadPoint(data);
+        if (head == null)
+        {
+            return;
+        }
+        float minY = head.Value.y + HeadClearance;
+        if (aimPoint.y < minY)
+        {
+            aimPoint.y = minY;
+        }
+    }
+
+    private static Vector3? HeadPoint(BotAimingData data)
+    {
+        if (!SAINEnableClass.GetSAIN(data._owner.ProfileId, out BotComponent bot))
+        {
+            return null;
+        }
+        var parts = bot.GoalEnemy?.Vision?.EnemyParts?.Parts;
+        if (parts == null || !parts.TryGetValue(EBodyPart.Head, out var head) || head?.Transform == null)
+        {
+            return null;
+        }
+        return head.Transform.position;
     }
 }
 
