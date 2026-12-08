@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using EFT;
+using EFT.Ballistics;
 using SAIN.Helpers;
 using SAIN.Models.Enums;
 using SAIN.Preset.Shared.Enums;
@@ -222,6 +223,32 @@ public class EnemyAimTarget(EnemyData enemyData) : EnemyBase(enemyData, enemyDat
     private bool CanShoot(EAimTargetPart part)
     {
         return Enemy.Vision.EnemyParts.Parts.TryGetValue(part.ToBodyPart(), out var data) && data.CanShoot;
+    }
+
+    /// <summary>
+    /// Diagnostic: one line per hit this bot lands on the human player (AimAtPlayerLog setting): body part, damage, how long the bot had seen the player, what it was aiming at,
+    /// and the frame number (several lines with the same frame = several damage events in one frame).
+    /// </summary>
+    public void LogHit(DamageInfo damage, EBodyPart bodyPart)
+    {
+        if (!SAINPlugin.LoadedPreset.GlobalSettings.Fork.AimAtPlayerLog || Enemy.EnemyPlayer?.IsYourPlayer != true)
+        {
+            return;
+        }
+        var bot = Enemy.Bot;
+        float now = Time.time;
+        var vision = Enemy.Vision;
+        var status = Enemy.Status;
+        string seen = vision.Seen
+            ? $"first seen {now - vision.TimeFirstSeen:0.00} s ago, in view for {now - vision.VisibleStartTime:0.00} s, last seen {vision.TimeSinceSeen:0.00} s ago"
+            : "never seen";
+        string firstShot = status.TimeFirstShotAtMe >= 0f ? $"{now - status.TimeFirstShotAtMe:0.00} s" : "no";
+        Logger.LogInfoAlways(
+            $"[HitLog] t={now:0.00} frame={Time.frameCount} {bot.name} [{bot.Info.Profile.WildSpawnType}] hit you in the {bodyPart}: damage {damage.Damage:0.0} ({damage.DamageType}), "
+                + $"armor damage {damage.ArmorDamage:0.0}, overdamage from {(damage.OverDamageFrom.HasValue ? damage.OverDamageFrom.Value.ToString() : "none")}, dist {Enemy.RealDistance:0.0} m, "
+                + $"{seen}, bot shot at you for {firstShot}, aim part {(_chosen.HasValue ? _chosen.Value.ToString() : "none")}, head only {OnlyHeadCanBeShot()}, "
+                + $"fire mode {bot.Info.WeaponInfo.SelectedFireMode}, weapon {damage.Weapon?.TemplateId}, your pose {Enemy.EnemyPlayer.Pose}, bot decision {bot.Decision.CurrentCombatDecision}"
+        );
     }
 
     private static readonly Dictionary<int, float> _aimLogTimes = [];

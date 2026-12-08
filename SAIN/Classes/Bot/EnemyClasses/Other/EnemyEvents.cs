@@ -80,7 +80,7 @@ public class EnemyEvents
         OnEnemyHeard?.Invoke(Enemy, type, gunFire, place);
     }
 
-    private void enemyHit(DamageInfo damage, EBodyPart _, float _2)
+    private void enemyHit(DamageInfo damage, EBodyPart bodyPart, float _2)
     {
         var damageSource = damage.Player?.iPlayer;
         if (damageSource == null)
@@ -89,6 +89,7 @@ public class EnemyEvents
         }
         if (damageSource.ProfileId == Enemy.Bot.ProfileId)
         {
+            Enemy.AimTarget.LogHit(damage, bodyPart);
             OnEnemyShot?.Invoke(Enemy);
         }
     }
