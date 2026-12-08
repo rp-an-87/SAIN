@@ -234,13 +234,23 @@ internal class AimOffsetPatch : ModulePatch
 /// <summary>
 /// Fork: vanilla makes the first shots at a newly seen player miss by NEXT_SHOT_MISS_Y_OFFSET (1 m) straight UP on top of the chosen aim part. That was made for bots aiming at the chest (the shots fly over the head).
 /// With the dynamic aim part (stomach, arms, legs) the same offset lands at 1.5-2 m above the feet: head height. Here the miss keeps its vanilla lifetime (until the next offset recalculation, at most about 1 s)
-/// but is a fixed point above the enemy's head (HeadClearance), whatever part was chosen. Without a head position the miss turns sideways instead (same size, perpendicular to the line of fire).
+/// but is a random spot on a ring around the enemy's head (MinRadius to MaxRadius from the head centre, from just below head level on one side over the top to the other side), whatever part was chosen.
+/// The spot is rolled once per miss. Without a head position the miss turns sideways instead (same size, perpendicular to the line of fire).
 /// </summary>
 internal class FirstSightMissPatch : ModulePatch
 {
-    private const float HeadClearance = 0.6f;
+    private const float MinRadius = 0.6f;
+    private const float MaxRadius = 1.0f;
+    private const float MinAngle = -15f;
+    private const float MaxAngle = 195f;
 
-    private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<BotAimingData, object> _active = new();
+    private sealed class MissSpot
+    {
+        public float Right;
+        public float Up;
+    }
+
+    private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<BotAimingData, MissSpot> _active = new();
 
     protected override MethodBase GetTargetMethod()
     {
@@ -268,10 +278,14 @@ internal class FirstSightMissPatch : ModulePatch
         bool log = SAINPlugin.LoadedPreset.GlobalSettings.Fork.AimAtPlayerLog;
         if (HeadPoint(__instance) != null)
         {
-            _active.Add(__instance, null);
+            float angle = Random.Range(MinAngle, MaxAngle) * Mathf.Deg2Rad;
+            float radius = Random.Range(MinRadius, MaxRadius);
+            // Angle 0 = straight to one side, 90 = straight up, 180 = the other side; the side is mirrored randomly by the sign of cos.
+            var spot = new MissSpot { Right = Mathf.Cos(angle) * radius, Up = Mathf.Sin(angle) * radius };
+            _active.Add(__instance, spot);
             if (log)
             {
-                SAIN.Logger.LogInfoAlways($"[AimLog] t={Time.time:0.0} {__instance._owner.name} first-sight miss: aim held {HeadClearance:0.00} m above your head (vanilla: {miss:0.00} m above the chosen part)");
+                SAIN.Logger.LogInfoAlways($"[AimLog] t={Time.time:0.0} {__instance._owner.name} first-sight miss: aim held {spot.Right:0.00} m right, {spot.Up:0.00} m up of your head (vanilla: {miss:0.00} m above the chosen part)");
             }
             return;
         }
@@ -292,10 +306,10 @@ internal class FirstSightMissPatch : ModulePatch
         }
     }
 
-    /// <summary>While a first-sight miss is active, the aim point is never lower than HeadClearance above the enemy's head.</summary>
+    /// <summary>While a first-sight miss is active, the aim point is the rolled spot beside or above the enemy's head (right is seen from the bot).</summary>
     public static void Apply(BotAimingData data, ref Vector3 aimPoint)
     {
-        if (!_active.TryGetValue(data, out _))
+        if (!_active.TryGetValue(data, out MissSpot spot))
         {
             return;
         }
@@ -304,11 +318,14 @@ internal class FirstSightMissPatch : ModulePatch
         {
             return;
         }
-        float minY = head.Value.y + HeadClearance;
-        if (aimPoint.y < minY)
+        Vector3 toHead = head.Value - data._myWeapon.position;
+        toHead.y = 0f;
+        if (toHead.sqrMagnitude < 0.01f)
         {
-            aimPoint.y = minY;
+            return;
         }
+        Vector3 right = Vector3.Cross(Vector3.up, toHead.normalized);
+        aimPoint = head.Value + right * spot.Right + Vector3.up * spot.Up;
     }
 
     private static Vector3? HeadPoint(BotAimingData data)
