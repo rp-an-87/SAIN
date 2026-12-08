@@ -1029,11 +1029,8 @@ public class ShotReactionClass : BotComponentClassBase
             {
                 continue;
             }
-            Enemy mateEnemy = EnemyFor(member, shooter);
-            if (mateEnemy != null)
-            {
-                member.ShotReaction.QueueSquadAlert(mateEnemy, _vaguePosition, Bot.name, Random.Range(fork.ShotSquadAlertDelayMin, Mathf.Max(fork.ShotSquadAlertDelayMin, fork.ShotSquadAlertDelayMax)), _vagueUncertainty, Bot.Position);
-            }
+            // The mate's enemy record is looked up (or created) when its own delay is up, so the death or hit frame does not pay for every mate
+            member.ShotReaction.QueueSquadAlert(shooter, _vaguePosition, Bot.name, Random.Range(fork.ShotSquadAlertDelayMin, Mathf.Max(fork.ShotSquadAlertDelayMin, fork.ShotSquadAlertDelayMax)), _vagueUncertainty, Bot.Position);
         }
     }
 
@@ -2361,9 +2358,9 @@ public class ShotReactionClass : BotComponentClassBase
     }
 
     /// <summary>A squadmate's hit or kill: this bot reacts after a short delay (not at once).</summary>
-    public void QueueSquadAlert(Enemy enemy, Vector3 area, string fromName, float delay, float uncertainty, Vector3 sourcePosition)
+    public void QueueSquadAlert(IPlayer shooter, Vector3 area, string fromName, float delay, float uncertainty, Vector3 sourcePosition)
     {
-        if (!Enabled || _pendingAlertEnemy != null)
+        if (!Enabled || _pendingAlertEnemy != null || _pendingAlertShooter != null)
         {
             return;
         }
@@ -2371,7 +2368,7 @@ public class ShotReactionClass : BotComponentClassBase
         _pendingAlertCenter = null;
         _pendingForceCover = false;
         _pendingAlertUncertainty = uncertainty;
-        _pendingAlertEnemy = enemy;
+        _pendingAlertShooter = shooter;
         _pendingAlertArea = area;
         _pendingAlertFrom = fromName;
         _pendingAlertSource = sourcePosition;
@@ -2380,7 +2377,7 @@ public class ShotReactionClass : BotComponentClassBase
 
     public void QueueRogueAlert(Enemy enemy, Vector3 area, string fromName, float delay, float uncertainty, Vector3 sourcePosition, Vector3? center = null, bool forceCover = false)
     {
-        if (!Enabled || _pendingAlertEnemy != null)
+        if (!Enabled || _pendingAlertEnemy != null || _pendingAlertShooter != null)
         {
             return;
         }
@@ -2397,12 +2394,18 @@ public class ShotReactionClass : BotComponentClassBase
 
     private void ProcessPendingRogueAlert(float now)
     {
-        if (_pendingAlertEnemy == null || now < _pendingAlertTime)
+        if ((_pendingAlertEnemy == null && _pendingAlertShooter == null) || now < _pendingAlertTime)
         {
             return;
         }
         Enemy enemy = _pendingAlertEnemy;
+        if (enemy == null)
+        {
+            IPlayer shooter = _pendingAlertShooter;
+            enemy = shooter != null ? EnemyFor(Bot, shooter) : null;
+        }
         _pendingAlertEnemy = null;
+        _pendingAlertShooter = null;
         Vector3? alertCenter = _pendingAlertCenter;
         bool forceCover = _pendingForceCover;
         _pendingAlertCenter = null;
@@ -6225,6 +6228,7 @@ public class ShotReactionClass : BotComponentClassBase
     private float _lastRogueAlertTime = -999f;
     private bool _pendingSquad;
     private Enemy _pendingAlertEnemy;
+    private IPlayer _pendingAlertShooter;
     private Vector3 _pendingAlertArea;
     private string _pendingAlertFrom;
     private Vector3 _pendingAlertSource;
