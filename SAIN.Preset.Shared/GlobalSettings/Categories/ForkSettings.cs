@@ -382,6 +382,13 @@ public class ForkSettings : SAINSettingsBase<ForkSettings>, ISAINSettings
 
     [DataMember]
     [Category("Aiming")]
+    [Name("Scav Per-Shot Spread")]
+    [Description("Scavs (assault, assaultGroup, cursedAssault, crazyAssaultEvent) get a fresh random aim error on every shot, a disc around the held aim point (up, down, left, right). Radius = the bot's aim spread at that distance (after its time coefficient, so it already includes the scav ScatteringCoef) times this value. Vanilla holds one offset for about a second, so a whole burst either hits or misses; this makes each bullet land differently. Higher = more misses. 0 = off.")]
+    [MinMax(0f, 5f, 100f)]
+    public float ScavPerShotSpread = 1.5f;
+
+    [DataMember]
+    [Category("Aiming")]
     [Name("Scav First Shot Delay Max (s)")]
     [Description("Upper end of the random first-shot delay for scavs, see Min. 0 = the delay is off.")]
     [MinMax(0f, 5f, 100f)]

@@ -188,6 +188,7 @@ internal class AimOffsetPatch : ModulePatch
         // Fork: only the head is shootable and the head rules declined it: extra aim error, so the peeking head is rarely hit.
         if (SAINEnableClass.GetSAIN(__instance._owner.ProfileId, out BotComponent bot) && bot.GoalEnemy?.AimTarget != null)
         {
+            result += ScavPerShotSpread(__instance, bot, result);
             Vector3 headScatter = bot.GoalEnemy.AimTarget.HeadScatter(result, __instance._owner.WeaponRoot.position);
             result += headScatter;
             bot.GoalEnemy.AimTarget.LogAim(bot, result, realTargetPoint, headScatter);
@@ -206,6 +207,43 @@ internal class AimOffsetPatch : ModulePatch
         }
 #endif
         return false;
+    }
+
+    /// <summary>
+    /// Fork: scavs get a fresh random error on every shot instead of one offset held for about a second. A disc perpendicular to the line of fire, radius = the vanilla spread
+    /// at this distance times the time coefficient (what the held offset would reach) times ScavPerShotSpread. Rerolled in Recoil.WeaponShot.
+    /// </summary>
+    private static Vector3 ScavPerShotSpread(BotAimingData aim, BotComponent bot, Vector3 aimPoint)
+    {
+        float multi = SAINPlugin.LoadedPreset.GlobalSettings.Fork.ScavPerShotSpread;
+        if (multi <= 0f)
+        {
+            return Vector3.zero;
+        }
+        switch (bot.Info.Profile.WildSpawnType)
+        {
+            case WildSpawnType.assault:
+            case WildSpawnType.assaultGroup:
+            case WildSpawnType.cursedAssault:
+            case WildSpawnType.crazyAssaultEvent:
+                break;
+            default:
+                return Vector3.zero;
+        }
+        Vector3 dir = aimPoint - aim._owner.WeaponRoot.position;
+        if (dir.sqrMagnitude < 0.01f)
+        {
+            return Vector3.zero;
+        }
+        Vector3 right = Vector3.Cross(Vector3.up, dir).normalized;
+        if (right == Vector3.zero)
+        {
+            return Vector3.zero;
+        }
+        Vector3 up = Vector3.Cross(dir, right).normalized;
+        float radius = aim.LastSpreadCount * aim._timeCoef * multi;
+        Vector2 jitter = bot.Info.WeaponInfo.Recoil.ShotJitter;
+        return (right * jitter.x + up * jitter.y) * radius;
     }
 
     // Fork: bots whose SAIN layers are not active (the early return above runs the vanilla aim) get the head-only scatter too.

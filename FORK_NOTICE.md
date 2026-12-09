@@ -66,6 +66,7 @@ Personal fork of **SAIN** (Solarint's AI Modifications), 4.2.0+ line maintained 
 - Not built: leg or crippling damage behaviour (injured state is already part of the fight or flight weights), duel exposure gauge.
 - Spotting a still player (`EnemyGainSightClass.cs`, `VisionSpeedSettings.cs`): `Movement.StationarySpotCoef` (default 1 = off) slows spotting of a player standing still, fading out as they start to move. Head turning (`predictivesmooth.cs`) now rotates yaw and pitch separately, so sharp turns no longer sweep the look direction up toward the sky.
 - F6 editor search (`AttributesGUI.cs`, `BotSettingsEditor.cs`): the search of a Global Settings category now looks inside nested groups (it used to drop a group like Look > Time Settings unless the group's own name matched, so e.g. the fog settings were never found). A group with a match is shown open, categories without a match are left out while searching; Advanced/Developer rules unchanged.
+  - `AimDataPatches.cs` / `Recoil.cs` / `ForkSettings.cs`: `ScavPerShotSpread`: scavs get a fresh random aim error (a disc around the held aim point, up/down as well as sideways) on every shot, radius = the vanilla spread at that distance times its time coefficient times the setting. Vanilla holds one offset for about a second, so a whole burst hit or missed together. Also: `[AimLog]`/`[HitLog]` now carry shots fired vs hits on the player, spread, time coefficient, held offset, scattering coefficient and recoil kick (the old "scatter" field is the head-only scatter and is labelled so).
 
 ## AI use
 

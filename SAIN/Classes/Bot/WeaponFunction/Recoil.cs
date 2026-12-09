@@ -71,8 +71,12 @@ public class Recoil(BotComponent sain) : BotBase(sain)
         get { return new Vector2(_currentRecoilVertAngle, _currentRecoilHorizAngle); }
     }
 
+    /// <summary>Fork: a random point in the unit disc, rerolled on every shot (see ScavPerShotSpread, used by AimOffsetPatch).</summary>
+    public Vector2 ShotJitter { get; private set; } = Vector2.zero;
+
     public void WeaponShot(WeaponInfo WeaponInfo, Vector3 force)
     {
+        ShotJitter = Random.insideUnitCircle;
         if (Bot.GoalEnemy?.EnemyPlayer?.IsYourPlayer == true)
         {
             Bot.GoalEnemy.AimTarget?.CountShot();
