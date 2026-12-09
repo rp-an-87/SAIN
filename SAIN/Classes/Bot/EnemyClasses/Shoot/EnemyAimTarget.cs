@@ -229,6 +229,31 @@ public class EnemyAimTarget(EnemyData enemyData) : EnemyBase(enemyData, enemyDat
     /// Diagnostic: one line per hit this bot lands on the human player (AimAtPlayerLog setting): body part, damage, how long the bot had seen the player, what it was aiming at,
     /// and the frame number (several lines with the same frame = several damage events in one frame).
     /// </summary>
+    private int _shotsAtPlayer;
+    private int _hitsOnPlayer;
+
+    /// <summary>Diagnostic: one shot fired by this bot while the human player is its goal enemy (called from Recoil.WeaponShot).</summary>
+    public void CountShot()
+    {
+        _shotsAtPlayer++;
+    }
+
+    /// <summary>Diagnostic: what the vanilla aim is doing right now: spread, time coefficient, held offset, SAIN's recoil kick.</summary>
+    private string AimInternals()
+    {
+        var bot = Enemy.Bot;
+        var recoil = bot.Info.WeaponInfo.Recoil.CurrentAngles;
+        if (bot.BotOwner.AimingManager?.CurrentAiming is not BotAimingData aim)
+        {
+            return $"recoil kick {recoil.x:0.00}/{recoil.y:0.00} deg (vert/horiz), aim data n/a";
+        }
+        Vector3 off = aim._offsetStandart;
+        float coef = aim._timeCoef;
+        return $"close weapon {bot.BotOwner.WeaponManager.IsCloseWeapon}, spread {aim.LastSpreadCount:0.00} m x time coef {coef:0.00} = {aim.LastSpreadCount * coef:0.00} m, "
+            + $"held offset {off.x * coef:0.00}/{off.y * coef:0.00}/{off.z * coef:0.00} m (x/y/z, after time coef), scattering coef {bot.BotOwner.Settings.Current.CurrentScattering:0.000}/{bot.BotOwner.Settings.Current.CurrentScatteringClose:0.000} per m (far/close), "
+            + $"recoil kick {recoil.x:0.00}/{recoil.y:0.00} deg (vert/horiz)";
+    }
+
     public void LogHit(DamageInfo damage, EBodyPart bodyPart)
     {
         if (!SAINPlugin.LoadedPreset.GlobalSettings.Fork.AimAtPlayerLog || Enemy.EnemyPlayer?.IsYourPlayer != true)
@@ -236,6 +261,7 @@ public class EnemyAimTarget(EnemyData enemyData) : EnemyBase(enemyData, enemyDat
             return;
         }
         var bot = Enemy.Bot;
+        _hitsOnPlayer++;
         float now = Time.time;
         var vision = Enemy.Vision;
         var status = Enemy.Status;
@@ -247,7 +273,8 @@ public class EnemyAimTarget(EnemyData enemyData) : EnemyBase(enemyData, enemyDat
             $"[HitLog] t={now:0.00} frame={Time.frameCount} {bot.name} [{bot.Info.Profile.WildSpawnType}] hit you in the {bodyPart}: damage {damage.Damage:0.0} ({damage.DamageType}), "
                 + $"armor damage {damage.ArmorDamage:0.0}, overdamage from {(damage.OverDamageFrom.HasValue ? damage.OverDamageFrom.Value.ToString() : "none")}, dist {Enemy.RealDistance:0.0} m, "
                 + $"{seen}, bot shot at you for {firstShot}, aim part {(_chosen.HasValue ? _chosen.Value.ToString() : "none")}, head only {OnlyHeadCanBeShot()}, "
-                + $"fire mode {bot.Info.WeaponInfo.SelectedFireMode}, weapon {damage.Weapon?.TemplateId}, your pose {Enemy.EnemyPlayer.Pose}, bot decision {bot.Decision.CurrentCombatDecision}"
+                + $"fire mode {bot.Info.WeaponInfo.SelectedFireMode}, weapon {damage.Weapon?.TemplateId}, your pose {Enemy.EnemyPlayer.Pose}, bot decision {bot.Decision.CurrentCombatDecision}, "
+                + $"shots fired at you so far {_shotsAtPlayer}, hits {_hitsOnPlayer}, {AimInternals()}"
         );
     }
 
@@ -271,7 +298,8 @@ public class EnemyAimTarget(EnemyData enemyData) : EnemyBase(enemyData, enemyDat
         Logger.LogInfoAlways(
             $"[AimLog] t={Time.time:0.0} {bot.name} [{bot.Info.Profile.WildSpawnType}] shoots at you: dist {Enemy.RealDistance:0} m, aim height {endPoint.y - feet:0.00} m above your feet "
                 + $"(real target {realPoint.y - feet:0.00}), chosen part {(_chosen.HasValue ? _chosen.Value.ToString() : "none")}, head peek (head and arms only) {OnlyHeadCanBeShot()}, head declined {_headDeclined}, "
-                + $"scatter {scatter.magnitude:0.00} m, optic {bot.PlayerComponent.Equipment.CurrentWeaponInfo?.HasOptic}, fire mode {weapon.SelectedFireMode}, your pose {Enemy.EnemyPlayer.Pose}"
+                + $"head-only scatter {scatter.magnitude:0.00} m (not the bot's general aim error), optic {bot.PlayerComponent.Equipment.CurrentWeaponInfo?.HasOptic}, fire mode {weapon.SelectedFireMode}, your pose {Enemy.EnemyPlayer.Pose}, "
+                + $"shots fired at you so far {_shotsAtPlayer}, hits {_hitsOnPlayer}, {AimInternals()}"
         );
     }
 

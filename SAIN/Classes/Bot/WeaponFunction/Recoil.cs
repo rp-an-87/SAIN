@@ -65,8 +65,18 @@ public class Recoil(BotComponent sain) : BotBase(sain)
         }
     }
 
+    /// <summary>Diagnostic (HitLog/AimLog): SAIN's current recoil kick, vertical and horizontal, in degrees.</summary>
+    public Vector2 CurrentAngles
+    {
+        get { return new Vector2(_currentRecoilVertAngle, _currentRecoilHorizAngle); }
+    }
+
     public void WeaponShot(WeaponInfo WeaponInfo, Vector3 force)
     {
+        if (Bot.GoalEnemy?.EnemyPlayer?.IsYourPlayer == true)
+        {
+            Bot.GoalEnemy.AimTarget?.CountShot();
+        }
         if (Bot.IsCheater)
         {
             //Logger.LogDebug("cheato");
